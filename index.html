@@ -482,8 +482,10 @@ function render(){
         var btn=el("div","aBtn");
         var icWrap=el("div","ic2");icWrap.appendChild(appIconEl(a,24));btn.appendChild(icWrap);
         btn.appendChild(el("div","lb2",a.label||a.pkg||""));
-        btn.appendChild(el("div","tm",a.count+"x"));
-        btn.onclick=function(){openNotifDetail(a)};
+        var real=unreadRealCount(a);
+        var unseen=real!==null?real:notifUnseenCount(s.id,a.pkg,a.count||0);
+        btn.appendChild(el("div","tm"+(unseen>0?" warn":""),unseen>0?(unseen+(unseen>1?" não lidas":" não lida")):"✓ lidas"));
+        btn.onclick=function(){openNotifDetail(a,s.id)};
         ni.appendChild(btn);
       });
     } else { nb.hidden=true }
@@ -784,12 +786,13 @@ function renderNotifDay(day){
   });
   $("nmEmpty").hidden=list.length>0;
 }
-function openNotifDetail(a){
+function openNotifDetail(a,devId){
   curNotifApp=a;
   var nmIconEl=$("nmIcon");nmIconEl.textContent="";nmIconEl.appendChild(appIconEl(a,30));
   $("nmLabel").textContent=a.label||a.pkg||"";
   renderNotifDay(0);
   $("notifModal").hidden=false;
+  if(devId){markNotifSeen(devId,a.pkg,a.count||0);render()}
 }
 document.querySelectorAll("#nmDayTabs .dayTab").forEach(function(b){b.onclick=function(){renderNotifDay(+b.dataset.d)}});
 $("nmClose").onclick=function(){$("notifModal").hidden=true};
@@ -1023,6 +1026,24 @@ function pinHash(p){
   }
   var h=5381;for(var i=0;i<salt.length;i++)h=((h<<5)+h+salt.charCodeAt(i))|0;
   return Promise.resolve("s"+h);
+}
+/* ---------- NOTIFICAÇÕES "VISTAS" (zera o número ao abrir, só volta com notificação nova) ---------- */
+function todayStr(){return new Date().toDateString()}
+function getNotifSeen(devId){try{return JSON.parse(localStorage.getItem("notifSeen_"+devId)||"{}")}catch(e){return{}}}
+function setNotifSeen(devId,obj){try{localStorage.setItem("notifSeen_"+devId,JSON.stringify(obj))}catch(e){}}
+function unreadRealCount(a){
+  /* se o celular manda o status de cada notificação (aberta/apagada/sumiu), usa isso:
+     reflete o WhatsApp de verdade, zera sozinho quando a pessoa abre lá no app dela. */
+  if(!a||!Array.isArray(a.items)||!a.items.length)return null;
+  return a.items.filter(function(it){return it.status!=="aberta"&&it.status!=="apagada"&&it.status!=="sumiu"}).length;
+}
+function notifUnseenCount(devId,pkg,count){
+  var seen=getNotifSeen(devId)[pkg];
+  if(!seen||seen.date!==todayStr())return count;
+  return Math.max(0,count-seen.count);
+}
+function markNotifSeen(devId,pkg,count){
+  var all=getNotifSeen(devId);all[pkg]={date:todayStr(),count:count};setNotifSeen(devId,all);
 }
 function getPin(){try{return localStorage.getItem("pinH")||""}catch(e){return""}}
 function setPinH(h){try{if(h)localStorage.setItem("pinH",h);else localStorage.removeItem("pinH")}catch(e){}}
