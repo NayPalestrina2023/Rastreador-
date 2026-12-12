@@ -440,11 +440,20 @@ function render(){
     statusLine.id="dStatusLine";dn.insertAdjacentElement("afterend",statusLine);
     var on=s.last_seen&&Date.now()-new Date(s.last_seen)<180000;var se=$("dSeen");se.textContent="Visto pela última vez: "+ago(s.last_seen);se.className=on?"ok":"mut";
     var low=s.bat!=null&&s.bat<=15;
+    var locMinOld=s.last_seen?Math.round((Date.now()-new Date(s.last_seen))/60000):null;
+    var locStale=locMinOld!=null&&locMinOld>=3;
     $("dInfo").textContent=s.lat!=null?("📍 "+s.lat.toFixed(5)+", "+s.lng.toFixed(5)+" · precisão ~"+s.acc+" m"+(s.net?" · 📶 "+s.net:"")+(s.bat!=null?" · 🔋 "+s.bat+"%":"")):"Sem localização salva. Ative o rastreamento no celular.";
+    $("dInfo").className="mut"+(locStale?" warn":"");
+    var oldStale=document.getElementById("dStaleWarn");if(oldStale)oldStale.remove();
+    if(s.lat!=null&&locStale){
+      var staleEl=el("div","warn",(locMinOld<60?"⚠️ Esse ponto é de há "+locMinOld+" min, pode não ser o lugar atual.":"⚠️ Esse ponto é de "+ago(s.last_seen)+", pode não ser o lugar atual.")+" Provável causa: a tela do celular rastreado apagou ou o site foi fechado lá — enquanto isso, o GPS fica parado.");
+      staleEl.id="dStaleWarn";staleEl.style.cssText="margin-top:4px;font-size:13px";
+      $("dInfo").insertAdjacentElement("afterend",staleEl);
+    }
     var nt=[];if(low)nt.push("⚠️ Bateria baixa");if(s.wifi_name)nt.push("📶 Wi-Fi: "+s.wifi_name);if(s.carrier)nt.push("📱 Operadora: "+s.carrier);
     if(extra&&extra.msg)nt.push("📲 Apps usados: "+extra.msg);
     if(!appData&&!extra&&s.app_usage)nt.push("📲 Apps usados: "+s.app_usage);
-    var st=(extra&&extra.stay&&extra.stay.since)?{since:+extra.stay.since,full:false}:stayInfo(s);if(st){var dm=Date.now()-st.since;nt.splice(low?1:0,0,dm<120000?"📍 Chegou neste local agora":"📍 Neste local "+(st.full?"há pelo menos ":"há ")+durTxt(dm)+" (desde "+hhmm(st.since)+")")}
+    var st=(extra&&extra.stay&&extra.stay.since)?{since:+extra.stay.since,full:false,la:(extra.stay.la!=null?+extra.stay.la:null),lo:(extra.stay.lo!=null?+extra.stay.lo:null)}:stayInfo(s);
     var tk=(extra&&(extra.unlock||extra.call||extra.screen_on))?touchExact(s,extra):touchKind(s,appData);if(tk)nt.push(tk);
     var oldNow=document.getElementById("dNowApp");if(oldNow)oldNow.remove();
     if(s.current_app_label){
@@ -455,6 +464,20 @@ function render(){
       $("dNet").insertAdjacentElement("beforebegin",nowEl);
     }
     $("dNet").textContent=nt.join("\n");$("dNet").style.whiteSpace="pre-line";
+    var oldPlaceNow=document.getElementById("dPlaceNow");if(oldPlaceNow)oldPlaceNow.remove();
+    if(st){
+      var dm=Date.now()-st.since;
+      var phLa=st.la!=null?st.la:s.lat,phLo=st.lo!=null?st.lo:s.lng;
+      var placeEl=el("div");placeEl.id="dPlaceNow";placeEl.style.cssText="margin-top:6px;font-size:14px";
+      placeEl.appendChild(document.createTextNode("📍 Nesse local agora: "));
+      var nameSpan=el("b","warn",dm<120000?"chegando...":"localizando...");
+      placeEl.appendChild(nameSpan);
+      var whenTxt=dm<120000?"chegou agora":(st.full?"desde "+hhmm(st.since)+" (há pelo menos "+durTxt(dm)+")":"desde "+hhmm(st.since)+" (há "+durTxt(dm)+")");
+      placeEl.appendChild(el("span","mut"," · "+whenTxt));
+      $("dNet").insertAdjacentElement("afterend",placeEl);
+      if(phLa!=null&&phLo!=null)placeName(phLa,phLo,function(n){try{nameSpan.textContent=n||"local sem nome identificado"}catch(e){}});
+      else nameSpan.textContent="local sem nome identificado";
+    }
     var ab=$("appUsageBox"),ai=$("appIcons");ai.textContent="";
     if(appData&&appData.length){
       ab.hidden=false;
@@ -855,7 +878,13 @@ function startTrack(){
   try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){})}catch(e){}
 }
 function stopTrack(){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;try{if(lock)lock.release()}catch(e){}$("bar").style.display="none";$("lost").style.display="none";myId=null;try{localStorage.removeItem("meuId")}catch(e){}}
-document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&watchId!==null&&navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){})});
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState!=="visible"||watchId===null)return;
+  if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){});
+  /* a tela ficou apagada ou o navegador em segundo plano: o GPS pausa nesse tempo.
+     ao voltar, pede a localização atual na hora, sem esperar o próximo ciclo (até 30 s). */
+  lastSave=0;navigator.geolocation.getCurrentPosition(save,function(){},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+});
 
 /* ---------- NOVAS FUNÇÕES: distância, reaparecer, zona segura, PDF ---------- */
 /* ---------- MOVIMENTO SUAVE DO PINO ---------- */
