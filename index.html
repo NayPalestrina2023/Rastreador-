@@ -649,7 +649,9 @@ function renderAppDay(day){
     rcs.forEach(function(c){
       nCalls++;
       var cs=new Date(c.start).getTime(),ce=c.end?new Date(c.end).getTime():0;
-      var who=c.who||c.name||c.number||"";
+      var nameKnown=c.who||c.name||"";
+      var numRaw=c.number||"";
+      var who=nameKnown||(numRaw?"📵 Número não salvo: "+numRaw:"");
       var dir=String(c.dir||c.type||"").toLowerCase();
       var missed=(dir==="missed"||dir==="perdida"||dir==="nao_atendida");
       var tag=missed?"📵 Não atendida":(dir==="out"||dir==="saida"?"↗️ Ligou":(dir==="in"||dir==="entrada"?"↙️ Recebeu":"📞 Chamada"));
