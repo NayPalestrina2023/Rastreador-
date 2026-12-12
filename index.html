@@ -272,9 +272,13 @@ function showPlace(pt){
     map.setView([pt.la,pt.lo],17);
     $("map").scrollIntoView({behavior:"smooth",block:"start"})}catch(e){}}
 function hhmm0(t){return new Date(+t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+function timeMins(t){var m=/^(\d{1,2}):(\d{1,2})/.exec(t||"");return m?(+m[1]*60+ +m[2]):-1}
+function padT(t){var m=/^(\d{1,2}):(\d{1,2})/.exec(t||"");return m?(("0"+m[1]).slice(-2)+":"+("0"+m[2]).slice(-2)):(t||"")}
+function dayDateLbl(off){var d=new Date();d.setDate(d.getDate()-off);return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}
+document.querySelectorAll(".dayTab").forEach(function(b){var off=+b.dataset.d,base=b.textContent;b.textContent=base+" · "+dayDateLbl(off)});
 function durTxt(ms){var m=Math.round(ms/60000);if(m<1)return"menos de 1 min";if(m<60)return m+" min";var h=Math.floor(m/60),r=m%60;if(h<24)return h+" h"+(r?" "+r+" min":"");return Math.floor(h/24)+" dia(s) "+(h%24)+" h"}
-function stayInfo(d){var p=d.points;if(!p||p.length<2||d.lat==null)return null;var n=p.length-1,ref=[p[n][0],p[n][1]],rad=Math.max(40,Math.min(d.acc||0,100)),i=n,start=n,out=0,brk=false;
-  while(i>0){i--;if(dist([p[i][0],p[i][1]],ref)<=rad){start=i;out=0}else{out++;if(out>=2){brk=true;break}}}
+function stayInfo(d){var p=d.points;if(!p||p.length<2||d.lat==null)return null;var n=p.length-1,ref=[p[n][0],p[n][1]],rad=Math.max(100,Math.min(d.acc||0,200)),i=n,start=n,out=0,brk=false;
+  while(i>0){i--;if(dist([p[i][0],p[i][1]],ref)<=rad){start=i;out=0}else{out++;if(out>=3){brk=true;break}}}
   return{since:p[start][2],full:!brk}}
 function touchExact(s,x){var out=[];var la=s.last_active?new Date(s.last_active).getTime():0;
   if(la)out.push("👆 Última vez que usaram o celular (desbloqueado): "+ago(s.last_active)+" ("+new Date(s.last_active).toLocaleString("pt-BR")+")");
@@ -503,6 +507,19 @@ function callNote(count,totalMin,isCall){
     if(avg<1)return base+"\n📊 Média de menos de 1 min por vez ("+count+" vez(es), "+totalMin+" min no total): provavelmente chamadas ou toques rápidos, não uso de verdade.";
     return base+"\n📊 Média de "+Math.round(avg)+" min por vez ("+count+" vez(es), "+totalMin+" min no total): provavelmente abriram e usaram o app."}
   return base+"\n📊 Sem dados de duração para diferenciar nesse dia."}
+function callerFor(day,pkg,t){
+  if(!lastNotif||!lastNotif[day])return null;
+  var found=lastNotif[day].find(function(x){return x.pkg===pkg});
+  if(!found||!Array.isArray(found.items))return null;
+  var tm=timeMins(t),best=null,bestDiff=3;
+  found.items.forEach(function(it){
+    var gi=notifGroupInfo(it);
+    if(gi.isGroup)return;
+    var diff=Math.abs(timeMins(it.t)-tm);
+    if(diff<bestDiff){bestDiff=diff;best=it.sender||it.title}
+  });
+  return best;
+}
 function sessionsFor(day,pkg){
   if(!lastHist||!lastHist[day])return [];
   var found=lastHist[day].find(function(x){return x.pkg===pkg});
@@ -527,11 +544,16 @@ function renderAppDay(day){
   var ch=$("amChart");ch.textContent="";
   hours.forEach(function(v){var bar=el("div","amBar");bar.style.height=(v?Math.max(4,Math.round(v/max*48)):2)+"px";ch.appendChild(bar)});
   var sc=$("amSessions");sc.textContent="";
-  sessions.slice().sort(function(a,b){return (b.t||"").localeCompare(a.t||"")}).forEach(function(s){
+  var isCall=isCallApp(curApp);
+  sessions.slice().sort(function(a,b){return timeMins(b.t)-timeMins(a.t)}).forEach(function(s){
     var row=el("div","amSessRow");
-    row.appendChild(el("div","amSessT",s.t||""));
+    row.appendChild(el("div","amSessT",padT(s.t)));
     row.appendChild(el("div","amSessD",(s.d<60?(s.d||0)+" s":Math.round(s.d/60)+" min")));
-    row.appendChild(el("div","amSessTag "+(s.d<60?"quick":"use"),s.d<60?"toque rápido":"uso"));
+    var tagTxt,tagCls;
+    if(isCall&&s.d<60){var who=callerFor(curDay,curApp.pkg,s.t);tagTxt="📞 Atendeu ligação"+(who?" de "+who:"");tagCls="quick"}
+    else if(isCall){tagTxt="📱 Abriu o app";tagCls="use"}
+    else{tagTxt=s.d<60?"toque rápido":"uso";tagCls=s.d<60?"quick":"use"}
+    row.appendChild(el("div","amSessTag "+tagCls,tagTxt));
     sc.appendChild(row);
   });
   $("amEmpty").hidden=count>0;
@@ -576,37 +598,76 @@ function notifGroupInfo(it){
   if(isGroup&&!gname)gname=it.title||it.conv||it.chat||"";
   return {isGroup:isGroup,name:gname,sender:sender};
 }
+function notifGroupKey(it,gi){
+  return gi.isGroup?("G|"+(gi.name||"(grupo sem nome)")):("P|"+(it.sender||it.title||"(sem nome)"));
+}
 function renderNotifDay(day){
   document.querySelectorAll("#nmDayTabs .dayTab").forEach(function(b){b.classList.toggle("on",+b.dataset.d===day)});
   var a=notifFor(day,curNotifApp.pkg);
   var items=(a&&Array.isArray(a.items))?a.items:[];
   $("nmCount").textContent=items.length+"x";
   var hours=new Array(24).fill(0);
-  items.forEach(function(it){var h=parseInt((it.t||"0:0").split(":")[0],10);if(!isNaN(h))hours[h]++});
+  items.forEach(function(it){var m=timeMins(it.t);if(m>=0)hours[Math.floor(m/60)]++});
   var max=Math.max.apply(null,hours)||1;
   var ch=$("nmChart");ch.textContent="";
   hours.forEach(function(v){var bar=el("div","amBar");bar.style.height=(v?Math.max(4,Math.round(v/max*48)):2)+"px";ch.appendChild(bar)});
-  var lc=$("nmList");lc.textContent="";
-  items.slice().sort(function(a,b){return (b.t||"").localeCompare(a.t||"")}).forEach(function(it){
-    var row=el("div","amSessRow");
-    row.style.cursor="pointer";
-    row.onclick=function(){alert(JSON.stringify(it,null,1))};
-    row.appendChild(el("div","amSessT",it.t||""));
+
+  /* agrupa por pessoa (ou por grupo), não por mensagem individual */
+  var groups={},order=[];
+  items.forEach(function(it){
     var gi=notifGroupInfo(it);
-    var who=el("div","amSessD");
-    if(gi.isGroup){
-      who.appendChild(el("div","",gi.name||"(grupo sem nome)"));
-      if(gi.sender)who.appendChild(el("div","amSessSub","de "+gi.sender));
-    }else{
-      who.appendChild(el("div","",it.sender||"(sem nome)"));
-    }
+    var key=notifGroupKey(it,gi);
+    if(!groups[key]){groups[key]={gi:gi,items:[]};order.push(key)}
+    groups[key].items.push(it);
+  });
+  var list=order.map(function(k){return groups[k]});
+  list.forEach(function(g){g.items.sort(function(a,b){return timeMins(b.t)-timeMins(a.t)})});
+  list.sort(function(a,b){return timeMins(b.items[0].t)-timeMins(a.items[0].t)});
+
+  var lc=$("nmList");lc.textContent="";
+  list.forEach(function(g){
+    var its=g.items,last=its[0];
+    var opened=its.filter(function(it){return it.status==="aberta"}).length;
+    var apagada=its.filter(function(it){return it.status==="apagada"}).length;
+    var sumiu=its.filter(function(it){return it.status==="sumiu"}).length;
+    var unread=its.length-opened-apagada-sumiu;
+
+    var row=el("div","amSessRow");row.style.flexWrap="wrap";row.style.cursor="pointer";
+    row.appendChild(el("div","amSessT",padT(last.t)));
+    var who=el("div","amSessD");who.style.flex="1";
+    var nome=g.gi.isGroup?(g.gi.name||"(grupo sem nome)"):(last.sender||last.title||"(sem nome)");
+    who.appendChild(el("div","",nome));
+    var subParts=[its.length+(its.length===1?" mensagem":" mensagens")];
+    if(g.gi.isGroup&&g.gi.sender)subParts.push("última de "+g.gi.sender);
+    if(opened>0)subParts.push(opened+" aberta"+(opened>1?"s":""));
+    if(unread>0)subParts.push(unread+" não lida"+(unread>1?"s":""));
+    if(apagada>0)subParts.push(apagada+" apagada"+(apagada>1?"s":""));
+    if(sumiu>0)subParts.push(sumiu+" sumiu"+(sumiu>1?"ram":"")+" sem abrir");
+    who.appendChild(el("div","amSessSub",subParts.join(" · ")));
     row.appendChild(who);
-    if(gi.isGroup)row.appendChild(el("div","amSessTag grp","👥 Grupo"));
-    var st=it.status||"na_tela";
-    row.appendChild(el("div","amSessTag "+(st==="aberta"?"use":"quick"),statusLabel[st]||st));
+    if(g.gi.isGroup)row.appendChild(el("div","amSessTag grp","👥 Grupo"));
+    var tagTxt,tagCls;
+    if(unread>0){tagTxt="🔔 "+unread+" não lida"+(unread>1?"s":"");tagCls="quick"}
+    else if(apagada>0){tagTxt="🚫 "+apagada+" apagada"+(apagada>1?"s":"");tagCls="quick"}
+    else if(sumiu>0&&opened===0){tagTxt="〰️ sumiu sem abrir";tagCls="quick"}
+    else{tagTxt=opened+" aberta"+(opened>1?"s":"");tagCls="use"}
+    row.appendChild(el("div","amSessTag "+tagCls,tagTxt));
+
+    var detail=el("div","");detail.style.cssText="flex-basis:100%;display:none;margin-top:6px;padding-top:6px;border-top:1px solid var(--bd)";
+    its.forEach(function(it){
+      var dr=el("div","amSessRow");dr.style.padding="4px 0";dr.style.fontSize="13px";
+      dr.appendChild(el("div","amSessT",padT(it.t)));
+      var dwho=el("div","amSessD",g.gi.isGroup?("de "+(it.sender||notifGroupInfo(it).sender||"—")):"");
+      dr.appendChild(dwho);
+      var st=it.status||"na_tela";
+      dr.appendChild(el("div","amSessTag "+(st==="aberta"?"use":"quick"),statusLabel[st]||st));
+      detail.appendChild(dr);
+    });
+    row.appendChild(detail);
+    row.onclick=function(){detail.style.display=detail.style.display==="none"?"block":"none"};
     lc.appendChild(row);
   });
-  $("nmEmpty").hidden=items.length>0;
+  $("nmEmpty").hidden=list.length>0;
 }
 function openNotifDetail(a){
   curNotifApp=a;
