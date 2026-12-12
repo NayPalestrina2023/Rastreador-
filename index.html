@@ -281,7 +281,6 @@ function stayInfo(d){var p=d.points;if(!p||p.length<2||d.lat==null)return null;v
   while(i>0){i--;if(dist([p[i][0],p[i][1]],ref)<=rad){start=i;out=0}else{out++;if(out>=3){brk=true;break}}}
   return{since:p[start][2],full:!brk}}
 function touchExact(s,x){var out=[];var la=s.last_active?new Date(s.last_active).getTime():0;
-  if(la)out.push("👆 Última vez que usaram o celular (desbloqueado): "+ago(s.last_active)+" ("+new Date(s.last_active).toLocaleString("pt-BR")+")");
   var so=x.screen_on?new Date(x.screen_on).getTime():0;
   if(so&&so>la+5000)out.push("💡 A tela acendeu às "+hhmm(so)+" sem desbloquear (notificação ou ligação tocando)");
   if(x.call&&x.call.start){var cs=new Date(x.call.start).getTime(),ce=x.call.end?new Date(x.call.end).getTime():0;
@@ -345,7 +344,9 @@ function enter(){
   }
   setTimeout(function(){map.invalidateSize()},200);
   load();loadZones().then(function(){renderZoneList();drawZones()});addPendingDevice();
-  if(myId)setTimeout(startTrack,1500);
+  /* Antes isso reativava sozinho o compartilhamento de localização pelo navegador
+     toda vez que o site era aberto (mesmo só pra consultar). Agora só liga de novo
+     se a pessoa apertar "Este celular está sendo usado para rastrear" de novo. */
   if(chan)sb.removeChannel(chan);
   chan=sb.channel("devs").on("postgres_changes",{event:"*",schema:"public",table:"devices"},load).subscribe();
   if(timer)clearInterval(timer);timer=setInterval(function(){if(user)load()},8000);
@@ -399,15 +400,29 @@ function render(){
   if(!fitted&&b.length){map.fitBounds(b,{maxZoom:16,padding:[30,30]});fitted=true}
   if(!histOn&&line){map.removeLayer(line);line=null}
   var s=find(sel);$("det").hidden=!s;
-  if(s){$("dName").textContent=s.name;$("dMail").textContent=s.email||"";
+  if(s){
+    // apps usados: tenta ler como JSON (formato novo com detalhes); se não der, mostra texto puro (formato antigo/aviso)
+    var appData=null;
+    var extra=null;
+    if(s.app_usage){try{var parsed=JSON.parse(s.app_usage);if(Array.isArray(parsed))appData=parsed;else if(parsed&&typeof parsed==="object"){extra=parsed;if(Array.isArray(parsed.apps))appData=parsed.apps;lastHist=Array.isArray(parsed.hist)?parsed.hist:null;lastNotif=Array.isArray(parsed.notif)?parsed.notif:null}}catch(e){}}
+    var inCall=!!(extra&&extra.call&&extra.call.active);
+    var laT=s.last_active?new Date(s.last_active).getTime():0;
+    var onlineNow=laT&&(Date.now()-laT<120000);
+    var dn=$("dName");dn.textContent="";
+    var dot=el("span");dot.style.cssText="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:"+(onlineNow?"var(--ok)":"#4ea1ff");
+    var nmSpan=el("span",0,s.name);nmSpan.style.color=onlineNow?"var(--ok)":"";
+    dn.appendChild(dot);dn.appendChild(nmSpan);
+    if(inCall){var ct=el("span",0," 📞 Em ligação agora");ct.style.cssText="color:#ffb300;font-size:13px;font-weight:600;margin-left:6px";dn.appendChild(ct)}
+    $("dMail").textContent=s.email||"";
+    var statusLine=el("div");statusLine.style.cssText="font-size:13px;margin:4px 0 0 15px;color:"+(onlineNow?"var(--ok)":"#4ea1ff");
+    statusLine.textContent=onlineNow?"Online agora":(s.last_active?("Desbloquearam o celular pela última vez "+ago(s.last_active)+", às "+new Date(s.last_active).toLocaleString("pt-BR")):"");
+    var oldStatus=document.getElementById("dStatusLine");if(oldStatus)oldStatus.remove();
+    statusLine.id="dStatusLine";dn.insertAdjacentElement("afterend",statusLine);
     var on=s.last_seen&&Date.now()-new Date(s.last_seen)<180000;var se=$("dSeen");se.textContent="Visto pela última vez: "+ago(s.last_seen);se.className=on?"ok":"mut";
     var low=s.bat!=null&&s.bat<=15;
     $("dInfo").textContent=s.lat!=null?("📍 "+s.lat.toFixed(5)+", "+s.lng.toFixed(5)+" · precisão ~"+s.acc+" m"+(s.net?" · 📶 "+s.net:"")+(s.bat!=null?" · 🔋 "+s.bat+"%":"")):"Sem localização salva. Ative o rastreamento no celular.";
     var nt=[];if(low)nt.push("⚠️ Bateria baixa");if(s.current_app_label)nt.push("▶️ Usando agora: "+s.current_app_label+(s.current_app_since?" (desde "+ago(s.current_app_since)+")":""));if(s.wifi_name)nt.push("📶 Wi-Fi: "+s.wifi_name);if(s.carrier)nt.push("📱 Operadora: "+s.carrier);
-    // apps usados: tenta ler como JSON (formato novo com detalhes); se não der, mostra texto puro (formato antigo/aviso)
-    var appData=null;
-    var extra=null;
-    if(s.app_usage){try{var parsed=JSON.parse(s.app_usage);if(Array.isArray(parsed))appData=parsed;else if(parsed&&typeof parsed==="object"){extra=parsed;if(Array.isArray(parsed.apps))appData=parsed.apps;if(parsed.msg)nt.push("📲 Apps usados: "+parsed.msg);lastHist=Array.isArray(parsed.hist)?parsed.hist:null;lastNotif=Array.isArray(parsed.notif)?parsed.notif:null}}catch(e){}}
+    if(extra&&extra.msg)nt.push("📲 Apps usados: "+extra.msg);
     if(!appData&&!extra&&s.app_usage)nt.push("📲 Apps usados: "+s.app_usage);
     var st=(extra&&extra.stay&&extra.stay.since)?{since:+extra.stay.since,full:false}:stayInfo(s);if(st){var dm=Date.now()-st.since;nt.splice(low?1:0,0,dm<120000?"📍 Chegou neste local agora":"📍 Neste local "+(st.full?"há pelo menos ":"há ")+durTxt(dm)+" (desde "+hhmm(st.since)+")")}
     var tk=(extra&&(extra.unlock||extra.call||extra.screen_on))?touchExact(s,extra):touchKind(s,appData);if(tk)nt.push(tk);
