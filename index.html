@@ -155,7 +155,7 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
     </div>
     <button class="act" id="aChase">🚨 Modo perseguição <span class="mut" id="chaseTxt"></span></button>
     <button class="act" id="aPdf">⬇️ Exportar em PDF</button>
-    <button class="act" id="aRing">🔊 Tocar som</button>
+    <button class="act" id="aRing">🔊 Tocar celular</button>
     <button class="act" id="aLost">🔒 <span id="lostTxt">Marcar como perdido</span></button>
     <div id="lostBox" hidden><input id="lMsg" placeholder="Mensagem na tela (ex.: ligue para 94 9...)"><button class="bad" id="lOk" style="width:100%">Confirmar</button></div>
     <button class="act" id="aThis">📱 Este é o celular que estou usando agora</button>
@@ -228,10 +228,22 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
     <div class="modalHead"><span class="nm">Contas neste aparelho</span><button id="acClose">✕</button></div>
     <div id="acctList"></div>
     <button id="acAdd" style="width:100%;margin-top:6px;border:1px dashed var(--pri);color:var(--pri);background:transparent">＋ Adicionar outra conta</button>
+    <button id="acPin" style="width:100%;margin-top:8px">🔐 PIN de segurança: <span id="acPinTxt">desligado</span></button>
     <div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--bd);margin-top:14px;padding-top:10px">
       <button id="acOutOne" style="background:transparent;border:0;color:var(--bad);padding:6px 2px;font-size:13px">Sair desta conta</button>
       <button id="acOutAll" style="background:transparent;border:0;color:var(--bad);padding:6px 2px;font-size:13px">Sair de todas</button>
     </div>
+  </div>
+</div>
+
+<!-- MODAL DO PIN -->
+<div id="pinModal" class="modalOverlay" hidden style="z-index:10001">
+  <div class="modalBox">
+    <div class="modalHead"><span class="nm" id="pinTitle">Digite o PIN</span><button id="pinClose">✕</button></div>
+    <input id="pinIn" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (4 a 8 números)" autocomplete="off">
+    <input id="pinIn2" type="password" inputmode="numeric" maxlength="8" placeholder="Repita o PIN" autocomplete="off" hidden>
+    <div class="mut" id="pinMsg" style="min-height:18px;margin-bottom:8px"></div>
+    <button class="pri" id="pinOk" style="width:100%">Confirmar</button>
   </div>
 </div>
 
@@ -415,6 +427,7 @@ function render(){
     var inCall=!!(extra&&extra.call&&extra.call.active);
     var laT=s.last_active?new Date(s.last_active).getTime():0;
     var onlineNow=laT&&(Date.now()-laT<120000);
+    var liveNow=!!(onlineNow||(s.last_seen&&Date.now()-new Date(s.last_seen)<180000));
     var dn=$("dName");dn.textContent="";
     var dot=el("span");dot.style.cssText="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:"+(onlineNow?"var(--ok)":"#4ea1ff");
     var nmSpan=el("span",0,s.name);nmSpan.style.color=onlineNow?"var(--ok)":"";
@@ -436,8 +449,8 @@ function render(){
     var oldNow=document.getElementById("dNowApp");if(oldNow)oldNow.remove();
     if(s.current_app_label){
       var nowEl=el("div");nowEl.id="dNowApp";nowEl.style.cssText="margin-top:8px;font-size:14px";
-      nowEl.appendChild(document.createTextNode("▶️ Usando agora: "));
-      var nowName=el("b",0,s.current_app_label);nowName.style.cssText="color:var(--pri);font-size:16px";nowEl.appendChild(nowName);
+      nowEl.appendChild(document.createTextNode(liveNow?"▶️ Usando agora: ":"⏸️ Último app usado: "));
+      var nowName=el("b",0,s.current_app_label);nowName.style.cssText=liveNow?"color:var(--pri);font-size:16px":"color:var(--mut);font-size:16px";nowEl.appendChild(nowName);
       if(s.current_app_since){var nowSince=el("span","mut"," (desde "+ago(s.current_app_since)+")");nowEl.appendChild(nowSince)}
       $("dNet").insertAdjacentElement("beforebegin",nowEl);
     }
@@ -445,8 +458,13 @@ function render(){
     var ab=$("appUsageBox"),ai=$("appIcons");ai.textContent="";
     if(appData&&appData.length){
       ab.hidden=false;
-      appData.forEach(function(a){
-        var isNow=!!s.current_app_label&&String(a.label||"").toLowerCase()===String(s.current_app_label).toLowerCase();
+      /* app em uso primeiro; os outros do mais recente para o mais antigo */
+      var ordered=appData.map(function(a,i){return{a:a,i:i}});
+      ordered.sort(function(x,y){
+        var nx=isNowApp(s,x.a,liveNow)?1:0,ny=isNowApp(s,y.a,liveNow)?1:0;if(nx!==ny)return ny-nx;
+        var tx=timeMins(x.a.last),ty=timeMins(y.a.last);if(tx!==ty)return ty-tx;return x.i-y.i});
+      ordered.map(function(o){return o.a}).forEach(function(a){
+        var isNow=isNowApp(s,a,liveNow);
         var btn=el("div","aBtn"+(isNow?" nowApp":""));
         var icWrap=el("div","ic2");icWrap.appendChild(appIconEl(a,24));btn.appendChild(icWrap);
         btn.appendChild(el("div","lb2",a.label||a.pkg||""));
@@ -531,6 +549,7 @@ function appIconEl(a,size){
 
 /* ---------- MODAL DE DETALHES DO APP (histórico de 3 dias) ---------- */
 var lastHist=null,lastExtra=null,curApp=null,curDay=0;
+function isNowApp(s,a,live){return !!live&&!!s.current_app_label&&String(a.label||"").toLowerCase()===String(s.current_app_label).toLowerCase()}
 function isCallApp(a){return /whatsapp|telegram|dialer|incall|phone|telefone|chamada|duo|meet|messenger|skype|signal|zoom|teams|viber|discord/i.test((a.pkg||"")+" "+(a.label||""))}
 function callNote(count,totalMin,isCall){
   if(!isCall)return"";
@@ -557,15 +576,30 @@ function sessionsFor(day,pkg){
   var found=lastHist[day].find(function(x){return x.pkg===pkg});
   return found&&Array.isArray(found.sessions)?found.sessions:[];
 }
-function realCallFor(day){
-  var c=lastExtra&&lastExtra.call;
-  if(!c||!c.start||c.kind!=="app"||!curApp)return null;
-  var nm=String(c.app||"").toLowerCase(),lb=String(curApp.label||"").toLowerCase(),pk=String(curApp.pkg||"").toLowerCase();
-  if(!nm)return null;
-  var same=(lb&&(lb.indexOf(nm)>=0||nm.indexOf(lb)>=0))||pk.indexOf(nm)>=0;
-  if(!same)return null;
-  var ref=new Date();ref.setDate(ref.getDate()-day);
-  return new Date(c.start).toDateString()===ref.toDateString()?c:null;
+function callMatches(c){
+  if(!c||!c.start||!curApp)return false;
+  var lb=String(curApp.label||"").toLowerCase(),pk=String(curApp.pkg||"").toLowerCase();
+  if(c.kind==="app"){
+    var nm=String(c.app||"").toLowerCase();if(!nm)return false;
+    return !!((lb&&(lb.indexOf(nm)>=0||nm.indexOf(lb)>=0))||pk.indexOf(nm)>=0);
+  }
+  return /dialer|incall|phone|telefone|chamada/.test(pk+" "+lb);
+}
+function realCallsFor(day){
+  var list=[];
+  if(lastExtra){
+    if(Array.isArray(lastExtra.calls))list=lastExtra.calls.slice();
+    if(lastExtra.call&&lastExtra.call.start)list.push(lastExtra.call);
+  }
+  var ref=new Date();ref.setDate(ref.getDate()-day);var seen={},out=[];
+  list.forEach(function(c){
+    if(!callMatches(c))return;
+    var st=new Date(c.start).getTime();
+    if(isNaN(st)||new Date(st).toDateString()!==ref.toDateString()||seen[st])return;
+    seen[st]=1;out.push(c);
+  });
+  out.sort(function(a,b){return new Date(b.start)-new Date(a.start)});
+  return out;
 }
 function renderAppDay(day){
   curDay=day;
@@ -575,9 +609,9 @@ function renderAppDay(day){
   /* separa: aberturas do app (>= 1 min) x chamadas/toques rápidos (< 1 min) */
   var sessions=[],callSess=[];
   all.forEach(function(x){if(isCall&&(x.d||0)<60)callSess.push(x);else sessions.push(x)});
-  var rc=isCall?realCallFor(day):null;
-  var rcMin=rc?timeMins(hhmm0(new Date(rc.start).getTime())):-1;
-  if(rc)callSess=callSess.filter(function(x){return Math.abs(timeMins(x.t)-rcMin)>2});
+  var rcs=isCall?realCallsFor(day):[];
+  if(rcs.length)callSess=callSess.filter(function(x){
+    return !rcs.some(function(c){return Math.abs(timeMins(x.t)-timeMins(hhmm0(new Date(c.start).getTime())))<=2})});
   var count=sessions.length;
   var totalSec=sessions.reduce(function(s,x){return s+(x.d||0)},0);
   var totalMin=Math.round(totalSec/60);
@@ -612,15 +646,19 @@ function renderAppDay(day){
   var cc=$("amCalls");cc.textContent="";
   var nCalls=0;
   if(isCall){
-    if(rc){
+    rcs.forEach(function(c){
       nCalls++;
-      var cs=new Date(rc.start).getTime(),ce=rc.end?new Date(rc.end).getTime():0;
+      var cs=new Date(c.start).getTime(),ce=c.end?new Date(c.end).getTime():0;
+      var who=c.who||c.name||c.number||"";
+      var dir=String(c.dir||c.type||"").toLowerCase();
+      var missed=(dir==="missed"||dir==="perdida"||dir==="nao_atendida");
+      var tag=missed?"📵 Não atendida":(dir==="out"||dir==="saida"?"↗️ Ligou":(dir==="in"||dir==="entrada"?"↙️ Recebeu":"📞 Chamada"));
       var r0=el("div","amSessRow");
       r0.appendChild(el("div","amSessT",hhmm0(cs)));
-      r0.appendChild(el("div","amSessD",rc.active?"em andamento agora":(ce?"durou "+durTxt(ce-cs):"")));
-      r0.appendChild(el("div","amSessTag grp","📞 Chamada confirmada"));
+      r0.appendChild(el("div","amSessD",(who?who+" · ":"")+(c.active?"em andamento agora":(ce?"durou "+durTxt(ce-cs):""))));
+      r0.appendChild(el("div","amSessTag "+(missed?"quick":"grp"),tag+" ✔"));
       cc.appendChild(r0);
-    }
+    });
     callSess.slice().sort(function(a,b){return timeMins(b.t)-timeMins(a.t)}).forEach(function(x){
       nCalls++;
       var who=callerFor(curDay,curApp.pkg,x.t);
@@ -632,7 +670,7 @@ function renderAppDay(day){
     });
     $("amCallsEmpty").hidden=nCalls>0;
   }
-  var cn=$("amCall");if(cn){cn.textContent=isCall?"ℹ️ Chamadas estimadas = uso de menos de 1 min no app (o celular não manda o histórico exato de chamadas). Abriu o app = 1 min ou mais.":"";cn.hidden=!isCall}
+  var cn=$("amCall");if(cn){cn.textContent=isCall?"ℹ️ ✔ = chamada registrada pelo celular. Estimada = uso de menos de 1 min no app. Abriu o app = 1 min ou mais.":"";cn.hidden=!isCall}
 }
 function openAppDetail(a){
   curApp=a;
@@ -772,7 +810,15 @@ $("bSave").onclick=async function(){var n=$("nName").value.trim();if(!n)return;
   var r=await sb.from("devices").insert({name:n,email:$("nMail").value.trim()||user.email}).select().single();
   if(r.error){$("err").textContent="Erro: "+r.error.message;return}
   $("nName").value="";$("nMail").value="";$("addBox").hidden=true;sel=r.data.id;load()};
-$("aRing").onclick=function(){sb.from("devices").update({ring:Date.now()}).eq("id",sel).then(load)};
+$("aRing").onclick=function(){
+  if(!sel){alert("Selecione um celular primeiro.");return}
+  var b=$("aRing");
+  sb.from("devices").update({ring:Date.now()}).eq("id",sel).then(function(r){
+    load();
+    b.textContent=(r&&r.error)?"❌ Não consegui mandar tocar":"🔊 Mandado tocar! (toca por ~20 s)";
+    setTimeout(function(){b.textContent="🔊 Tocar celular"},6000);
+  });
+};
 $("aLost").onclick=function(){var d=find(sel);if(d.lost)sb.from("devices").update({lost:false}).eq("id",sel).then(load);else $("lostBox").hidden=!$("lostBox").hidden};
 $("lOk").onclick=function(){sb.from("devices").update({lost:true,lost_msg:$("lMsg").value.trim()}).eq("id",sel).then(function(){$("lostBox").hidden=true;load()})};
 $("aDel").onclick=function(){if(!delArm){delArm=true;$("delTxt").textContent="Toque de novo para confirmar";return}
@@ -781,7 +827,7 @@ $("aThis").onclick=function(){if(myId===sel)return;myId=sel;try{localStorage.set
   try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}startTrack();render()};
 
 /* ---------- NO CELULAR RASTREADO ---------- */
-function beep(){if(!ac)return;var n=0,iv=setInterval(function(){var o=ac.createOscillator(),g=ac.createGain();o.frequency.value=n%2?880:660;g.gain.value=.5;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.35);if(navigator.vibrate)navigator.vibrate(300);if(++n>=40)clearInterval(iv)},500)}
+function beep(){unlockAudio();if(!ac)return;try{if(ac.state==="suspended")ac.resume()}catch(e){}var n=0,iv=setInterval(function(){var o=ac.createOscillator(),g=ac.createGain();o.type="square";o.frequency.value=n%2?880:660;g.gain.value=.9;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.35);if(navigator.vibrate)navigator.vibrate(300);if(++n>=40)clearInterval(iv)},500)}
 function cmds(){if(myId&&!find(myId)){stopTrack();return}var d=myId&&find(myId);if(!d)return;
   var r=Number(d.ring||0);if(lastRing===null)lastRing=r;else if(r>lastRing){lastRing=r;beep()}
   $("lost").style.display=d.lost?"flex":"none";$("lostMsg").textContent=d.lost_msg||""}
@@ -821,12 +867,14 @@ function animateMarker(marker,to){
   marker._moveRAF=requestAnimationFrame(step);
 }
 
-var seenPrev={},zoneIn={},zoneCircles={},zones=[];
-document.addEventListener("click",function(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}},{once:true});
+var seenPrev={},zoneIn={},zoneCircles={},zones=[],wasLive={},offAlerted={},batAlerted={};
+function unlockAudio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}try{if(ac&&ac.state==="suspended")ac.resume()}catch(e){}}
+["click","touchstart","keydown"].forEach(function(ev){document.addEventListener(ev,unlockAudio,{once:true,passive:true})});
 
 function alertBeep(){try{if(!ac)return;if(ac.state==="suspended")ac.resume();var n=0,iv=setInterval(function(){var o=ac.createOscillator(),g=ac.createGain();o.frequency.value=n%2?880:660;g.gain.value=.5;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.3);if(navigator.vibrate)navigator.vibrate(250);if(++n>=6)clearInterval(iv)},450)}catch(e){}}
 function showAlert(msg){var b=$("alertBox");b.textContent=msg+"  (toque para fechar)";b.hidden=false;alertBeep()}
 $("alertBox").onclick=function(){$("alertBox").hidden=true};
+setInterval(function(){try{if(devs.length)watchEvents()}catch(e){}},60000);
 
 /* ---------- ZONAS SEGURAS (Supabase, várias por celular) ---------- */
 async function loadZones(){
@@ -841,6 +889,11 @@ function watchEvents(){
     var t=d.last_seen?new Date(d.last_seen).getTime():0,p=seenPrev[d.id];
     if(p&&t&&t-p>15*60000&&Date.now()-t<5*60000)showAlert("📱 "+d.name+" voltou a aparecer! Ficou "+Math.round((t-p)/60000)+" min sem enviar dados.");
     if(t)seenPrev[d.id]=t;
+    /* alerta: ficou offline por muito tempo (só avisa se estava online nesta sessão) */
+    if(t&&Date.now()-t<5*60000){wasLive[d.id]=true;offAlerted[d.id]=false}
+    if(wasLive[d.id]&&!offAlerted[d.id]&&t&&Date.now()-t>30*60000){offAlerted[d.id]=true;showAlert("📵 "+d.name+" está sem enviar dados há "+Math.round((Date.now()-t)/60000)+" min")}
+    /* alerta: bateria em 15% ou menos (uma vez; volta a avisar se carregar acima de 20%) */
+    if(d.bat!=null){if(d.bat<=15&&!batAlerted[d.id]){batAlerted[d.id]=true;showAlert("🪫 "+d.name+" está com "+d.bat+"% de bateria")}else if(d.bat>20)batAlerted[d.id]=false}
     if(d.lat==null)return;
     zonesFor(d.id).forEach(function(z){
       if(!z.active)return;
@@ -960,6 +1013,45 @@ $("aPdf").onclick=function(){
 
 /* ---------- CONTAS SALVAS NESTE APARELHO ---------- */
 var switching=false;
+/* ---------- PIN DE SEGURANÇA (trocar/adicionar conta) ---------- */
+function pinHash(p){
+  var salt="nr-fd:"+p;
+  if(window.crypto&&crypto.subtle&&window.TextEncoder){
+    return crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return("0"+x.toString(16)).slice(-2)}).join("")});
+  }
+  var h=5381;for(var i=0;i<salt.length;i++)h=((h<<5)+h+salt.charCodeAt(i))|0;
+  return Promise.resolve("s"+h);
+}
+function getPin(){try{return localStorage.getItem("pinH")||""}catch(e){return""}}
+function setPinH(h){try{if(h)localStorage.setItem("pinH",h);else localStorage.removeItem("pinH")}catch(e){}}
+var pinFails=0,pinLockUntil=0;
+function updPinTxt(){$("acPinTxt").textContent=getPin()?"ligado":"desligado"}
+function pinPrompt(title,again){
+  return new Promise(function(res){
+    $("pinTitle").textContent=title;$("pinIn").value="";$("pinIn2").value="";$("pinIn2").hidden=!again;$("pinMsg").textContent="";
+    $("pinModal").hidden=false;setTimeout(function(){$("pinIn").focus()},50);
+    function done(v){$("pinModal").hidden=true;$("pinOk").onclick=null;$("pinClose").onclick=null;res(v)}
+    $("pinOk").onclick=function(){
+      var v=$("pinIn").value.trim();
+      if(!/^\d{4,8}$/.test(v)){$("pinMsg").textContent="Use de 4 a 8 números.";return}
+      if(again&&v!==$("pinIn2").value.trim()){$("pinMsg").textContent="Os PINs não são iguais.";return}
+      done(v)};
+    $("pinClose").onclick=function(){done(null)};
+  });
+}
+async function pinCheck(title){
+  var h=getPin();if(!h)return true;
+  if(Date.now()<pinLockUntil){alert("Muitas tentativas. Espere "+Math.ceil((pinLockUntil-Date.now())/1000)+" s.");return false}
+  var v=await pinPrompt(title||"Digite o PIN",false);if(v===null)return false;
+  if((await pinHash(v))===h){pinFails=0;return true}
+  if(++pinFails>=5){pinFails=0;pinLockUntil=Date.now()+60000}
+  alert("PIN errado.");return false;
+}
+async function pinNew(){
+  var v=await pinPrompt("Crie um PIN (4 a 8 números)",true);if(v===null)return;
+  setPinH(await pinHash(v));updPinTxt();
+}
+
 function getAccts(){try{return JSON.parse(localStorage.getItem("accts")||"[]")||[]}catch(e){return[]}}
 function setAccts(a){try{localStorage.setItem("accts",JSON.stringify(a))}catch(e){}}
 function saveAcct(s){var e=(s.user.email||"").toLowerCase();if(!e)return;var l=getAccts(),i=l.findIndex(function(x){return x.e===e}),o={e:e,a:s.access_token,r:s.refresh_token};if(i>=0)l[i]=o;else l.push(o);setAccts(l)}
@@ -967,7 +1059,7 @@ function curEmail(){return((user&&user.email)||"").toLowerCase()}
 function updAcct(){var e=(user&&user.email)||"";$("who").textContent=e;$("acctAv").textContent=(e[0]||"?").toUpperCase();$("bCancelAdd").hidden=true}
 function resetChan(){if(chan){sb.removeChannel(chan)}chan=sb.channel("devs"+Date.now()).on("postgres_changes",{event:"*",schema:"public",table:"devices"},load).subscribe()}
 function resetFor(){
-  sel=null;devs=[];zones=[];zoneIn={};seenPrev={};histOn=false;fitted=false;lastHist=null;lastNotif=null;
+  sel=null;devs=[];zones=[];zoneIn={};seenPrev={};wasLive={};offAlerted={};batAlerted={};histOn=false;fitted=false;lastHist=null;lastNotif=null;
   $("histAll").hidden=true;$("det").hidden=true;
   render();resetChan();load();loadZones().then(function(){renderZoneList();drawZones()});addPendingDevice();
 }
@@ -985,6 +1077,7 @@ function renderAccts(){
 }
 async function switchAcct(o){
   if(o.e===curEmail()){$("acctModal").hidden=true;return}
+  if(!(await pinCheck("PIN para trocar de conta")))return;
   switching=true;stopTrack();
   var r;try{r=await sb.auth.setSession({access_token:o.a,refresh_token:o.r})}catch(e){r={error:e}}
   switching=false;
@@ -1000,7 +1093,14 @@ async function leaveCurrent(autoSwitch){
   if(autoSwitch&&rest.length){user=null;switchAcct(rest[0])}
   else{user=null;entered=false;leave()}
 }
-$("acctBtn").onclick=function(){renderAccts();$("acctModal").hidden=false};
+$("acctBtn").onclick=function(){renderAccts();updPinTxt();$("acctModal").hidden=false};
+$("acPin").onclick=async function(){
+  if(getPin()){
+    if(!(await pinCheck("PIN atual")))return;
+    if(confirm("Desligar o PIN?\n\nOK = desligar\nCancelar = trocar por outro PIN")){setPinH("");updPinTxt()}
+    else await pinNew();
+  }else await pinNew();
+};
 $("acClose").onclick=function(){$("acctModal").hidden=true};
 $("acctModal").onclick=function(e){if(e.target===$("acctModal"))$("acctModal").hidden=true};
 $("acOutOne").onclick=function(){leaveCurrent(true)};
@@ -1009,7 +1109,8 @@ $("acOutAll").onclick=async function(){
   try{await sb.auth.signOut({scope:"local"})}catch(e){}
   switching=false;$("acctModal").hidden=true;user=null;entered=false;leave();
 };
-$("acAdd").onclick=function(){
+$("acAdd").onclick=async function(){
+  if(!(await pinCheck("PIN para adicionar conta")))return;
   $("acctModal").hidden=true;stopTrack();entered=false;leave();
   $("signBox").hidden=true;$("loginBox").hidden=false;$("em").value="";$("pw").value="";$("msg").textContent="";$("bCancelAdd").hidden=false;
 };
