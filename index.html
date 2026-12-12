@@ -57,6 +57,8 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
 .appIcons{display:flex;flex-wrap:wrap;gap:8px}
 .appIcons .aBtn{background:#0d140f;border:1px solid var(--bd);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;min-width:60px}
 .appIcons .aBtn:active{border-color:var(--pri)}
+.appIcons .aBtn.nowApp{border-color:var(--pri);box-shadow:0 0 10px rgba(61,255,127,.45)}
+.appIcons .aBtn.nowApp .lb2{color:var(--pri);font-weight:700}
 .appIcons .aBtn .ic2{font-size:24px}
 .appIcons .aBtn .lb2{font-size:10px;color:var(--mut);max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .appIcons .aBtn .tm{font-size:11px;color:var(--pri);font-weight:600}
@@ -186,9 +188,14 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
     <div class="amSectionLbl">Uso por hora</div>
     <div class="amChart" id="amChart"></div>
     <div class="amChartAxis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
-    <div class="amSectionLbl">Sessões (início, duração)</div>
+    <div class="amSectionLbl" id="amSessLbl">Sessões (início, duração)</div>
     <div id="amSessions"></div>
     <div class="mut" id="amEmpty" hidden style="margin-top:8px">Sem uso registrado nesse dia.</div>
+    <div id="amCallsBox" hidden>
+      <div class="amSectionLbl" style="color:#ffb300">📞 Histórico de chamadas</div>
+      <div id="amCalls"></div>
+      <div class="mut" id="amCallsEmpty" hidden style="margin-top:8px">Nenhuma chamada nesse dia.</div>
+    </div>
     <div class="mut amNote">⏱️ Os dias mais antigos (depois de 3) somem sozinhos.</div>
   </div>
 </div>
@@ -404,7 +411,7 @@ function render(){
     // apps usados: tenta ler como JSON (formato novo com detalhes); se não der, mostra texto puro (formato antigo/aviso)
     var appData=null;
     var extra=null;
-    if(s.app_usage){try{var parsed=JSON.parse(s.app_usage);if(Array.isArray(parsed))appData=parsed;else if(parsed&&typeof parsed==="object"){extra=parsed;if(Array.isArray(parsed.apps))appData=parsed.apps;lastHist=Array.isArray(parsed.hist)?parsed.hist:null;lastNotif=Array.isArray(parsed.notif)?parsed.notif:null}}catch(e){}}
+    if(s.app_usage){try{var parsed=JSON.parse(s.app_usage);if(Array.isArray(parsed))appData=parsed;else if(parsed&&typeof parsed==="object"){extra=parsed;if(Array.isArray(parsed.apps))appData=parsed.apps;lastExtra=parsed;lastHist=Array.isArray(parsed.hist)?parsed.hist:null;lastNotif=Array.isArray(parsed.notif)?parsed.notif:null}}catch(e){}}
     var inCall=!!(extra&&extra.call&&extra.call.active);
     var laT=s.last_active?new Date(s.last_active).getTime():0;
     var onlineNow=laT&&(Date.now()-laT<120000);
@@ -421,19 +428,29 @@ function render(){
     var on=s.last_seen&&Date.now()-new Date(s.last_seen)<180000;var se=$("dSeen");se.textContent="Visto pela última vez: "+ago(s.last_seen);se.className=on?"ok":"mut";
     var low=s.bat!=null&&s.bat<=15;
     $("dInfo").textContent=s.lat!=null?("📍 "+s.lat.toFixed(5)+", "+s.lng.toFixed(5)+" · precisão ~"+s.acc+" m"+(s.net?" · 📶 "+s.net:"")+(s.bat!=null?" · 🔋 "+s.bat+"%":"")):"Sem localização salva. Ative o rastreamento no celular.";
-    var nt=[];if(low)nt.push("⚠️ Bateria baixa");if(s.current_app_label)nt.push("▶️ Usando agora: "+s.current_app_label+(s.current_app_since?" (desde "+ago(s.current_app_since)+")":""));if(s.wifi_name)nt.push("📶 Wi-Fi: "+s.wifi_name);if(s.carrier)nt.push("📱 Operadora: "+s.carrier);
+    var nt=[];if(low)nt.push("⚠️ Bateria baixa");if(s.wifi_name)nt.push("📶 Wi-Fi: "+s.wifi_name);if(s.carrier)nt.push("📱 Operadora: "+s.carrier);
     if(extra&&extra.msg)nt.push("📲 Apps usados: "+extra.msg);
     if(!appData&&!extra&&s.app_usage)nt.push("📲 Apps usados: "+s.app_usage);
     var st=(extra&&extra.stay&&extra.stay.since)?{since:+extra.stay.since,full:false}:stayInfo(s);if(st){var dm=Date.now()-st.since;nt.splice(low?1:0,0,dm<120000?"📍 Chegou neste local agora":"📍 Neste local "+(st.full?"há pelo menos ":"há ")+durTxt(dm)+" (desde "+hhmm(st.since)+")")}
     var tk=(extra&&(extra.unlock||extra.call||extra.screen_on))?touchExact(s,extra):touchKind(s,appData);if(tk)nt.push(tk);
+    var oldNow=document.getElementById("dNowApp");if(oldNow)oldNow.remove();
+    if(s.current_app_label){
+      var nowEl=el("div");nowEl.id="dNowApp";nowEl.style.cssText="margin-top:8px;font-size:14px";
+      nowEl.appendChild(document.createTextNode("▶️ Usando agora: "));
+      var nowName=el("b",0,s.current_app_label);nowName.style.cssText="color:var(--pri);font-size:16px";nowEl.appendChild(nowName);
+      if(s.current_app_since){var nowSince=el("span","mut"," (desde "+ago(s.current_app_since)+")");nowEl.appendChild(nowSince)}
+      $("dNet").insertAdjacentElement("beforebegin",nowEl);
+    }
     $("dNet").textContent=nt.join("\n");$("dNet").style.whiteSpace="pre-line";
     var ab=$("appUsageBox"),ai=$("appIcons");ai.textContent="";
     if(appData&&appData.length){
       ab.hidden=false;
       appData.forEach(function(a){
-        var btn=el("div","aBtn");
+        var isNow=!!s.current_app_label&&String(a.label||"").toLowerCase()===String(s.current_app_label).toLowerCase();
+        var btn=el("div","aBtn"+(isNow?" nowApp":""));
         var icWrap=el("div","ic2");icWrap.appendChild(appIconEl(a,24));btn.appendChild(icWrap);
         btn.appendChild(el("div","lb2",a.label||a.pkg||""));
+        if(isNow)btn.appendChild(el("div","lb2","▶️ agora"));
         btn.appendChild(el("div","tm",a.last||""));if(isCallApp(a))btn.appendChild(el("div","lb2","📞 recebe ligação"));
         btn.onclick=function(){openAppDetail(a)};
         ai.appendChild(btn);
@@ -513,7 +530,7 @@ function appIconEl(a,size){
 }
 
 /* ---------- MODAL DE DETALHES DO APP (histórico de 3 dias) ---------- */
-var lastHist=null,curApp=null,curDay=0;
+var lastHist=null,lastExtra=null,curApp=null,curDay=0;
 function isCallApp(a){return /whatsapp|telegram|dialer|incall|phone|telefone|chamada|duo|meet|messenger|skype|signal|zoom|teams|viber|discord/i.test((a.pkg||"")+" "+(a.label||""))}
 function callNote(count,totalMin,isCall){
   if(!isCall)return"";
@@ -540,10 +557,27 @@ function sessionsFor(day,pkg){
   var found=lastHist[day].find(function(x){return x.pkg===pkg});
   return found&&Array.isArray(found.sessions)?found.sessions:[];
 }
+function realCallFor(day){
+  var c=lastExtra&&lastExtra.call;
+  if(!c||!c.start||c.kind!=="app"||!curApp)return null;
+  var nm=String(c.app||"").toLowerCase(),lb=String(curApp.label||"").toLowerCase(),pk=String(curApp.pkg||"").toLowerCase();
+  if(!nm)return null;
+  var same=(lb&&(lb.indexOf(nm)>=0||nm.indexOf(lb)>=0))||pk.indexOf(nm)>=0;
+  if(!same)return null;
+  var ref=new Date();ref.setDate(ref.getDate()-day);
+  return new Date(c.start).toDateString()===ref.toDateString()?c:null;
+}
 function renderAppDay(day){
   curDay=day;
   document.querySelectorAll("#amDayTabs .dayTab").forEach(function(b){b.classList.toggle("on",+b.dataset.d===day)});
-  var sessions=sessionsFor(day,curApp.pkg);
+  var all=sessionsFor(day,curApp.pkg);
+  var isCall=isCallApp(curApp);
+  /* separa: aberturas do app (>= 1 min) x chamadas/toques rápidos (< 1 min) */
+  var sessions=[],callSess=[];
+  all.forEach(function(x){if(isCall&&(x.d||0)<60)callSess.push(x);else sessions.push(x)});
+  var rc=isCall?realCallFor(day):null;
+  var rcMin=rc?timeMins(hhmm0(new Date(rc.start).getTime())):-1;
+  if(rc)callSess=callSess.filter(function(x){return Math.abs(timeMins(x.t)-rcMin)>2});
   var count=sessions.length;
   var totalSec=sessions.reduce(function(s,x){return s+(x.d||0)},0);
   var totalMin=Math.round(totalSec/60);
@@ -558,21 +592,47 @@ function renderAppDay(day){
   var max=Math.max.apply(null,hours)||1;
   var ch=$("amChart");ch.textContent="";
   hours.forEach(function(v){var bar=el("div","amBar");bar.style.height=(v?Math.max(4,Math.round(v/max*48)):2)+"px";ch.appendChild(bar)});
+  /* aberturas do app */
+  $("amSessLbl").textContent=isCall?"📱 Histórico de aberturas do app (início, duração)":"Sessões (início, duração)";
   var sc=$("amSessions");sc.textContent="";
-  var isCall=isCallApp(curApp);
   sessions.slice().sort(function(a,b){return timeMins(b.t)-timeMins(a.t)}).forEach(function(s){
     var row=el("div","amSessRow");
     row.appendChild(el("div","amSessT",padT(s.t)));
     row.appendChild(el("div","amSessD",(s.d<60?(s.d||0)+" s":Math.round(s.d/60)+" min")));
     var tagTxt,tagCls;
-    if(isCall&&s.d<60){var who=callerFor(curDay,curApp.pkg,s.t);tagTxt="📞 Atendeu ligação"+(who?" de "+who:"");tagCls="quick"}
-    else if(isCall){tagTxt="📱 Abriu o app";tagCls="use"}
+    if(isCall){tagTxt="📱 Abriu o app";tagCls="use"}
     else{tagTxt=s.d<60?"toque rápido":"uso";tagCls=s.d<60?"quick":"use"}
     row.appendChild(el("div","amSessTag "+tagCls,tagTxt));
     sc.appendChild(row);
   });
+  $("amEmpty").textContent=isCall?"Não abriu o app nesse dia.":"Sem uso registrado nesse dia.";
   $("amEmpty").hidden=count>0;
-  var cn=$("amCall");if(cn){cn.textContent=callNote(count,totalMin,isCallApp(curApp));cn.hidden=!cn.textContent}
+  /* histórico de chamadas (só para apps que recebem ligação) */
+  var cb=$("amCallsBox");cb.hidden=!isCall;
+  var cc=$("amCalls");cc.textContent="";
+  var nCalls=0;
+  if(isCall){
+    if(rc){
+      nCalls++;
+      var cs=new Date(rc.start).getTime(),ce=rc.end?new Date(rc.end).getTime():0;
+      var r0=el("div","amSessRow");
+      r0.appendChild(el("div","amSessT",hhmm0(cs)));
+      r0.appendChild(el("div","amSessD",rc.active?"em andamento agora":(ce?"durou "+durTxt(ce-cs):"")));
+      r0.appendChild(el("div","amSessTag grp","📞 Chamada confirmada"));
+      cc.appendChild(r0);
+    }
+    callSess.slice().sort(function(a,b){return timeMins(b.t)-timeMins(a.t)}).forEach(function(x){
+      nCalls++;
+      var who=callerFor(curDay,curApp.pkg,x.t);
+      var row=el("div","amSessRow");
+      row.appendChild(el("div","amSessT",padT(x.t)));
+      row.appendChild(el("div","amSessD",(x.d||0)+" s"+(who?" · de "+who:"")));
+      row.appendChild(el("div","amSessTag quick","📞 Chamada (estimada)"));
+      cc.appendChild(row);
+    });
+    $("amCallsEmpty").hidden=nCalls>0;
+  }
+  var cn=$("amCall");if(cn){cn.textContent=isCall?"ℹ️ Chamadas estimadas = uso de menos de 1 min no app (o celular não manda o histórico exato de chamadas). Abriu o app = 1 min ou mais.":"";cn.hidden=!isCall}
 }
 function openAppDetail(a){
   curApp=a;
