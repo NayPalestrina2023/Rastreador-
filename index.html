@@ -767,30 +767,28 @@ function renderNotifDay(day){
   var lc=$("nmList");lc.textContent="";
   list.forEach(function(g){
     var its=g.items,last=its[0];
-    var opened=its.filter(function(it){return it.status==="aberta"}).length;
     var apagada=its.filter(function(it){return it.status==="apagada"}).length;
-    var sumiu=its.filter(function(it){return it.status==="sumiu"}).length;
-    var unread=its.length-opened-apagada-sumiu;
+    var og=groupUnreadSince(its);
+    var unread=og.unread;
 
     var row=el("div","amSessRow");row.style.flexWrap="wrap";row.style.cursor="pointer";
     row.appendChild(el("div","amSessT",padT(last.t)));
     var who=el("div","amSessD");who.style.flex="1";
     var nome=g.gi.isGroup?(g.gi.name||"(grupo sem nome)"):(last.sender||last.title||"(sem nome)");
     who.appendChild(el("div","",nome));
-    var subParts=[its.length+(its.length===1?" mensagem":" mensagens")];
+    var subParts=[its.length+(its.length===1?" mensagem":" mensagens")+" hoje"];
     if(g.gi.isGroup&&g.gi.sender)subParts.push("última de "+g.gi.sender);
-    if(opened>0)subParts.push(opened+" aberta"+(opened>1?"s":""));
-    if(unread>0)subParts.push(unread+" não lida"+(unread>1?"s":""));
+    if(og.lastOpenT)subParts.push("aberta pela última vez às "+padT(og.lastOpenT));
+    if(unread>0)subParts.push(unread+" não lida"+(unread>1?"s":"")+(og.lastOpenT?" depois disso":""));
     if(apagada>0)subParts.push(apagada+" apagada"+(apagada>1?"s":""));
-    if(sumiu>0)subParts.push(sumiu+" sumiu"+(sumiu>1?"ram":"")+" sem abrir");
     who.appendChild(el("div","amSessSub",subParts.join(" · ")));
     row.appendChild(who);
     if(g.gi.isGroup)row.appendChild(el("div","amSessTag grp","👥 Grupo"));
     var tagTxt,tagCls;
     if(unread>0){tagTxt="🔔 "+unread+" não lida"+(unread>1?"s":"");tagCls="quick"}
-    else if(apagada>0){tagTxt="🚫 "+apagada+" apagada"+(apagada>1?"s":"");tagCls="quick"}
-    else if(sumiu>0&&opened===0){tagTxt="〰️ sumiu sem abrir";tagCls="quick"}
-    else{tagTxt=opened+" aberta"+(opened>1?"s":"");tagCls="use"}
+    else if(apagada>0&&!og.lastOpenT){tagTxt="🚫 "+apagada+" apagada"+(apagada>1?"s":"");tagCls="quick"}
+    else if(og.lastOpenT){tagTxt="✅ Lida";tagCls="use"}
+    else{tagTxt="〰️ sumiu sem abrir";tagCls="quick"}
     row.appendChild(el("div","amSessTag "+tagCls,tagTxt));
 
     var detail=el("div","");detail.style.cssText="flex-basis:100%;display:none;margin-top:6px;padding-top:6px;border-top:1px solid var(--bd)";
@@ -1060,11 +1058,26 @@ function pinHash(p){
 function todayStr(){return new Date().toDateString()}
 function getNotifSeen(devId){try{return JSON.parse(localStorage.getItem("notifSeen_"+devId)||"{}")}catch(e){return{}}}
 function setNotifSeen(devId,obj){try{localStorage.setItem("notifSeen_"+devId,JSON.stringify(obj))}catch(e){}}
+function groupUnreadSince(its){
+  /* conta só o que chegou DEPOIS da última vez que a conversa foi aberta.
+     Evita o número ficar "preso" contando mensagem antiga que já foi lida há tempo,
+     e evita também mostrar "aberta" e "não aberta" grandes ao mesmo tempo pro mesmo dia. */
+  var asc=its.slice().sort(function(a,b){return timeMins(a.t)-timeMins(b.t)});
+  var lastOpenIdx=-1;
+  asc.forEach(function(it,i){if(it.status==="aberta")lastOpenIdx=i});
+  var after=lastOpenIdx>=0?asc.slice(lastOpenIdx+1):asc.slice();
+  var unread=after.filter(function(it){return it.status!=="apagada"}).length;
+  return{unread:unread,lastOpenT:lastOpenIdx>=0?asc[lastOpenIdx].t:null};
+}
 function unreadRealCount(a){
   /* se o celular manda o status de cada notificação (aberta/apagada/sumiu), usa isso:
      reflete o WhatsApp de verdade, zera sozinho quando a pessoa abre lá no app dela. */
   if(!a||!Array.isArray(a.items)||!a.items.length)return null;
-  return a.items.filter(function(it){return it.status!=="aberta"&&it.status!=="apagada"&&it.status!=="sumiu"}).length;
+  var groups={};
+  a.items.forEach(function(it){var gi=notifGroupInfo(it),key=notifGroupKey(it,gi);(groups[key]=groups[key]||[]).push(it)});
+  var total=0;
+  Object.keys(groups).forEach(function(k){total+=groupUnreadSince(groups[k]).unread});
+  return total;
 }
 function notifUnseenCount(devId,pkg,count){
   var seen=getNotifSeen(devId)[pkg];
