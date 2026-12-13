@@ -444,7 +444,10 @@ function render(){
     var dot=el("span");dot.style.cssText="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:"+(onlineNow?"var(--ok)":"#4ea1ff");
     var nmSpan=el("span",0,s.name);nmSpan.style.color=onlineNow?"var(--ok)":"";
     dn.appendChild(dot);dn.appendChild(nmSpan);
-    if(inCall){var ct=el("span",0," 📞 Em ligação agora");ct.style.cssText="color:#ffb300;font-size:13px;font-weight:600;margin-left:6px";dn.appendChild(ct)}
+    if(inCall){
+      var who=(extra.call.who||extra.call.number)?(" ("+(extra.call.who||extra.call.number)+")"):"";
+      var ct=el("span",0," 📞 Em ligação agora"+who);ct.style.cssText="color:#ffb300;font-size:13px;font-weight:600;margin-left:6px";dn.appendChild(ct)
+    }
     $("dMail").textContent=s.email||"";
     var statusLine=el("div");statusLine.style.cssText="font-size:13px;margin:4px 0 0 15px;color:"+(onlineNow?"var(--ok)":"#4ea1ff");
     statusLine.textContent=onlineNow?"Online agora":(s.last_active?("Desbloquearam o celular pela última vez "+ago(s.last_active)+", às "+new Date(s.last_active).toLocaleString("pt-BR")):"");
