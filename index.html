@@ -93,6 +93,16 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
 .amSessTag.grp{background:#1a2440;color:#7aa2ff}
 .amSessSub{font-size:12px;color:var(--mut);opacity:.8;margin-top:2px}
 .amNote{font-size:11px;margin-top:10px}
+/* ---- histórico sem internet ---- */
+.act.offBtn{color:var(--pri);font-weight:600}
+#offBox{border:1px solid var(--pri);border-radius:18px;padding:12px;margin:4px 0 8px;background:#050806}
+.offTabs{display:flex;gap:6px;margin:8px 0}
+.offTab{flex:1;padding:9px 4px;font-size:13px;border-radius:999px}
+.offTab.on{background:var(--pri);color:#03140a;border-color:var(--pri);font-weight:700}
+.offRow{border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin-top:8px;cursor:pointer;background:#0d140f}
+.offRow.on{border-color:var(--pri);background:rgba(61,255,127,.08)}
+.offRow .t{font-weight:700;color:var(--pri);font-size:15px}
+.offRow .s{font-size:12px;color:var(--mut);margin-top:3px}
 </style>
 </head>
 <body>
@@ -144,6 +154,8 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
     <a id="gm" class="btn" href="#" target="_blank" rel="noopener" hidden>Abrir no Google Maps</a>
     <div class="hist"><input id="histDate" type="date"><button id="histGo">Ver dia</button></div>
     <button class="act" id="histAll" hidden>↩️ Ver trajeto completo</button>
+    <button class="act offBtn" id="aOff">📴 Histórico sem internet <span class="mut" id="offTxt"></span></button>
+    <div id="offBox" hidden></div>
     <div id="distBox" style="margin:6px 0;font-size:14px" hidden></div>
     <button class="act" id="aDist">📏 Distância até você</button>
     <button class="act" id="aZone">📍 Zonas seguras</button>
@@ -1180,6 +1192,70 @@ $("acAdd").onclick=async function(){
   $("signBox").hidden=true;$("loginBox").hidden=false;$("em").value="";$("pw").value="";$("msg").textContent="";$("bCancelAdd").hidden=false;
 };
 $("bCancelAdd").onclick=function(){$("bCancelAdd").hidden=true;if(user){entered=true;enter()}};
+
+/* ---------- HISTÓRICO SEM INTERNET ---------- */
+var offDay=0,offSel=-1,offLayer=null,offDevId=null,offSig="";
+function offList(s){
+  var o=[];try{var x=JSON.parse(s.app_usage);if(x&&Array.isArray(x.offline))o=x.offline}catch(e){}
+  return o.filter(function(p){return p&&p.a&&p.b}).sort(function(a,b){return b.a-a.a});
+}
+function offDayList(s,off){
+  var d=new Date();d.setDate(d.getDate()-off);var k=d.toDateString();
+  return offList(s).filter(function(p){return new Date(+p.a).toDateString()===k});
+}
+function offClear(){if(offLayer){try{map.removeLayer(offLayer)}catch(e){}offLayer=null}}
+function offShow(p){
+  var pts=(p.p||[]).filter(function(q){return q&&q.length>=2});
+  if(!pts.length){alert("Esse período não guardou pontos de localização.");return}
+  offClear();
+  var ll=pts.map(function(q){return[q[0],q[1]]});
+  offLayer=L.layerGroup().addTo(map);
+  if(ll.length>1)L.polyline(ll,{color:"#3dff7f",weight:4,dashArray:"8 8"}).addTo(offLayer);
+  L.circleMarker(ll[0],{radius:9,color:"#3dff7f",weight:3,fillColor:"#000",fillOpacity:1}).addTo(offLayer).bindPopup("📴 Ficou sem internet às "+hhmm0(p.a));
+  L.circleMarker(ll[ll.length-1],{radius:9,color:"#3dff7f",weight:3,fillColor:"#3dff7f",fillOpacity:.9}).addTo(offLayer).bindPopup("📶 Internet voltou às "+hhmm0(p.b));
+  if(line){map.removeLayer(line);line=null}
+  histOn=true;$("histAll").hidden=false;
+  try{map.fitBounds(L.latLngBounds(ll),{maxZoom:17,padding:[30,30]});$("map").scrollIntoView({behavior:"smooth",block:"start"})}catch(e){}
+}
+function renderOffline(){
+  var s=find(sel),box=$("offBox");if(!s)return;
+  if(offDevId!==s.id){offDevId=s.id;offClear();offDay=0;offSel=-1;offSig=""}
+  var all=offList(s);
+  $("offTxt").textContent=all.length?"("+all.length+")":"";
+  if(box.hidden)return;
+  var list=offDayList(s,offDay);
+  var sig=s.id+"|"+offDay+"|"+offSel+"|"+list.map(function(p){return p.a+"-"+p.b}).join(",");
+  if(sig===offSig)return;offSig=sig;
+  box.textContent="";
+  box.appendChild(el("div","mut","Mostra só os períodos em que o celular ficou sem internet e por onde ele andou nesse tempo."));
+  var tabs=el("div","offTabs");
+  ["Hoje","Ontem","Anteontem"].forEach(function(lb,i){
+    var b=el("button","offTab"+(i===offDay?" on":""),lb);b.type="button";
+    b.onclick=function(){offDay=i;offSel=-1;renderOffline()};tabs.appendChild(b)});
+  box.appendChild(tabs);
+  var tot=0;list.forEach(function(p){tot+=(+p.b)-(+p.a)});
+  box.appendChild(el("div","mut",list.length?("📴 "+list.length+(list.length===1?" vez":" vezes")+" sem internet · "+durTxt(tot)+" no total"):"✅ Nenhuma vez sem internet nesse dia."));
+  list.forEach(function(p,i){
+    var row=el("div","offRow"+(i===offSel?" on":""));
+    row.appendChild(el("div","t","📴 "+hhmm0(p.a)+" – "+hhmm0(p.b)+" · "+durTxt((+p.b)-(+p.a))));
+    var n=p.n||(p.p||[]).length;
+    row.appendChild(el("div","s","voltou à internet às "+hhmm0(p.b)+" · "+n+(n===1?" ponto recuperado":" pontos recuperados")));
+    var pts=(p.p||[]).filter(function(q){return q&&q.length>=2});
+    if(pts.length){
+      var pl=el("div","s","📍 buscando o local…"),f=pts[0],l=pts[pts.length-1],nf="",nl="",got=0;
+      var upd=function(){if(got<2)return;pl.textContent="📍 "+(nf||"local de saída")+(nl&&nl!==nf?" → "+nl:"")};
+      placeName(f[0],f[1],function(x){nf=x;got++;upd()});
+      placeName(l[0],l[1],function(x){nl=x;got++;upd()});
+      row.appendChild(pl);
+    }
+    row.onclick=function(){offSel=i;offShow(p);offSig="";renderOffline()};
+    box.appendChild(row)});
+  if(list.length)box.appendChild(el("div","mut amNote","Toque num período para ver o caminho no mapa do site (linha tracejada)."));
+}
+$("aOff").onclick=function(){var b=$("offBox");b.hidden=!b.hidden;offSig="";renderOffline()};
+$("histAll").addEventListener("click",function(){offClear();offSel=-1;offSig="";renderOffline()});
+$("histGo").addEventListener("click",offClear);
+var _renderOff=render;render=function(){_renderOff();try{renderOffline()}catch(e){}};
 </script>
 </body>
 </html>
