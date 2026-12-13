@@ -65,6 +65,19 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
 .appIcons .aBtn .ic2{font-size:24px}
 .appIcons .aBtn .lb2{font-size:10px;color:var(--mut);max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .appIcons .aBtn .tm{font-size:11px;color:var(--pri);font-weight:600}
+:root{--icS:56px;--icN:40px}
+.appIcons .aBtn{padding:10px;gap:10px}
+.appIcons .aBtn .ic2{font-size:var(--icS);line-height:1;flex-shrink:0}
+.appIcons .aBtn .ic2 img{width:var(--icS)!important;height:var(--icS)!important;border-radius:12px!important}
+.appIcons .aBtn .ic2 span{font-size:var(--icS)!important;line-height:1}
+#notifIcons .aBtn .ic2{font-size:var(--icN)}
+#notifIcons .aBtn .ic2 img{width:var(--icN)!important;height:var(--icN)!important}
+#notifIcons .aBtn .ic2 span{font-size:var(--icN)!important}
+.icSz{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:12px;color:var(--mut)}
+.icSz button{padding:4px 10px;border-radius:999px;font-size:12px}
+.icSz button.on{background:var(--pri);color:#03140a;border-color:var(--pri);font-weight:700}
+.appIcons .aBtn .aTxt .lb2{font-size:12px}
+.appIcons .aBtn .tm{font-size:12px}
 /* ---- modal de detalhes do app ---- */
 .modalOverlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:10000;padding:16px}
 .modalBox{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:18px;max-width:420px;width:100%;max-height:82vh;overflow:auto}
@@ -158,8 +171,8 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
   <div class="card" id="det" hidden>
     <div class="nm" id="dName"></div><div class="mut" id="dMail"></div>
     <div id="dSeen" style="margin:8px 0"></div><div class="mut" id="dInfo"></div><div id="dNet" style="margin-top:8px;font-size:14px"></div>
-    <div id="appUsageBox" hidden><div class="lbl">📲 Toque num app para ver os detalhes:</div><div class="appIcons" id="appIcons"></div></div>
-    <div id="notifBox" hidden style="margin-top:10px"><div class="lbl">🔔 Notificações recebidas hoje:</div><div class="appIcons" id="notifIcons"></div></div>
+    <div id="appUsageBox" hidden><div class="lbl">📲 Toque num app para ver os detalhes:</div><div class="icSz" id="icSz"><span>Tamanho dos ícones:</span><button type="button" data-s="28">P</button><button type="button" data-s="40">M</button><button type="button" data-s="56">G</button><button type="button" data-s="68">GG</button></div><div class="appIcons" id="appIcons"></div></div>
+    <div id="notifBox" hidden style="margin-top:10px"><div class="lbl">🔔 Notificações recebidas hoje:</div><div class="icSz" id="icSzN"><span>Tamanho dos ícones:</span><button type="button" data-s="28">P</button><button type="button" data-s="40">M</button><button type="button" data-s="56">G</button><button type="button" data-s="68">GG</button></div><div class="appIcons" id="notifIcons"></div></div>
     <div id="placesBox" hidden style="margin-top:12px"><div class="lbl">🗺️ Histórico de locais (onde ficou parado):</div><div id="placesList"></div></div>
     <a id="gm" class="btn" href="#" target="_blank" rel="noopener" hidden>Abrir no Google Maps</a>
     <div class="hist"><input id="histDate" type="date"><button id="histGo">Ver dia</button></div>
@@ -518,7 +531,7 @@ function render(){
       ordered.map(function(o){return o.a}).forEach(function(a){
         var isNow=isNowApp(s,a,liveNow);
         var btn=el("div","aBtn"+(isNow?" nowApp":""));
-        var icWrap=el("div","ic2");icWrap.appendChild(appIconEl(a,24));btn.appendChild(icWrap);
+        var icWrap=el("div","ic2");icWrap.appendChild(appIconEl(a,40));btn.appendChild(icWrap);
         var tx=el("div","aTxt");
         tx.appendChild(el("div","lb2",a.label||a.pkg||""));
         if(isNow)tx.appendChild(el("div","lb2","▶️ agora"));
@@ -534,7 +547,7 @@ function render(){
       nb.hidden=false;
       todayNotif.forEach(function(a){
         var btn=el("div","aBtn");
-        var icWrap=el("div","ic2");icWrap.appendChild(appIconEl(a,24));btn.appendChild(icWrap);
+        var icWrap=el("div","ic2");icWrap.appendChild(appIconEl(a,40));btn.appendChild(icWrap);
         var tx=el("div","aTxt");
         tx.appendChild(el("div","lb2",a.label||a.pkg||""));
         var real=unreadRealCount(a);
@@ -1265,6 +1278,24 @@ $("aOff").onclick=function(){var b=$("offBox");b.hidden=!b.hidden;offSig="";rend
 $("histAll").addEventListener("click",function(){offClear();offSel=-1;offSig="";renderOffline()});
 $("histGo").addEventListener("click",offClear);
 var _renderOff=render;render=function(){_renderOff();try{renderOffline()}catch(e){}};
+
+(function(){
+  function setup(boxId,cssVar,key,def){
+    var v=def;
+    try{v=localStorage.getItem(key)||def}catch(e){}
+    var bs=document.querySelectorAll("#"+boxId+" button");
+    function ap(x){
+      document.documentElement.style.setProperty(cssVar,x+"px");
+      [].forEach.call(bs,function(b){b.classList.toggle("on",b.getAttribute("data-s")===String(x))});
+    }
+    [].forEach.call(bs,function(b){
+      b.onclick=function(){var x=b.getAttribute("data-s");try{localStorage.setItem(key,x)}catch(e){}ap(x)};
+    });
+    ap(v);
+  }
+  setup("icSz","--icS","icSizeApps","56");
+  setup("icSzN","--icN","icSizeNotif","40");
+})();
 </script>
 </body>
 </html>
