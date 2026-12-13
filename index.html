@@ -616,10 +616,9 @@ function sessionsFor(day,pkg){
 function callMatches(c){
   if(!c||!c.start||!curApp)return false;
   var lb=String(curApp.label||"").toLowerCase(),pk=String(curApp.pkg||"").toLowerCase();
-  if(c.kind==="app"){
-    var nm=String(c.app||"").toLowerCase();if(!nm)return false;
-    return !!((lb&&(lb.indexOf(nm)>=0||nm.indexOf(lb)>=0))||pk.indexOf(nm)>=0);
-  }
+  var nm=String(c.app||"").toLowerCase();
+  if(nm&&((lb&&(lb.indexOf(nm)>=0||nm.indexOf(lb)>=0))||pk.indexOf(nm)>=0))return true;
+  if(c.kind==="app")return false;
   return /dialer|incall|phone|telefone|chamada/.test(pk+" "+lb);
 }
 function realCallsFor(day){
@@ -644,11 +643,9 @@ function renderAppDay(day){
   var all=sessionsFor(day,curApp.pkg);
   var isCall=isCallApp(curApp);
   /* separa: aberturas do app (>= 1 min) x chamadas/toques rápidos (< 1 min) */
-  var sessions=[],callSess=[];
-  all.forEach(function(x){if(isCall&&(x.d||0)<60)callSess.push(x);else sessions.push(x)});
+  var sessions=[],quick=[];
+  all.forEach(function(x){var d=x.d||0;if(isCall&&d<3)return;if(isCall&&d<60)quick.push(x);else sessions.push(x)});
   var rcs=isCall?realCallsFor(day):[];
-  if(rcs.length)callSess=callSess.filter(function(x){
-    return !rcs.some(function(c){return Math.abs(timeMins(x.t)-timeMins(hhmm0(new Date(c.start).getTime())))<=2})});
   var count=sessions.length;
   var totalSec=sessions.reduce(function(s,x){return s+(x.d||0)},0);
   var totalMin=Math.round(totalSec/60);
@@ -666,18 +663,18 @@ function renderAppDay(day){
   /* aberturas do app */
   $("amSessLbl").textContent=isCall?"📱 Histórico de aberturas do app (início, duração)":"Sessões (início, duração)";
   var sc=$("amSessions");sc.textContent="";
-  sessions.slice().sort(function(a,b){return timeMins(b.t)-timeMins(a.t)}).forEach(function(s){
+  sessions.concat(quick).sort(function(a,b){return timeMins(b.t)-timeMins(a.t)}).forEach(function(s){
     var row=el("div","amSessRow");
     row.appendChild(el("div","amSessT",padT(s.t)));
     row.appendChild(el("div","amSessD",(s.d<60?(s.d||0)+" s":Math.round(s.d/60)+" min")));
     var tagTxt,tagCls;
-    if(isCall){tagTxt="📱 Abriu o app";tagCls="use"}
+    if(isCall){tagTxt=s.d<60?"toque rápido":"📱 Abriu o app";tagCls=s.d<60?"quick":"use"}
     else{tagTxt=s.d<60?"toque rápido":"uso";tagCls=s.d<60?"quick":"use"}
     row.appendChild(el("div","amSessTag "+tagCls,tagTxt));
     sc.appendChild(row);
   });
   $("amEmpty").textContent=isCall?"Não abriu o app nesse dia.":"Sem uso registrado nesse dia.";
-  $("amEmpty").hidden=count>0;
+  $("amEmpty").hidden=(count+quick.length)>0;
   /* histórico de chamadas (só para apps que recebem ligação) */
   var cb=$("amCallsBox");cb.hidden=!isCall;
   var cc=$("amCalls");cc.textContent="";
@@ -698,18 +695,9 @@ function renderAppDay(day){
       r0.appendChild(el("div","amSessTag "+(missed?"quick":"grp"),tag+" ✔"));
       cc.appendChild(r0);
     });
-    callSess.slice().sort(function(a,b){return timeMins(b.t)-timeMins(a.t)}).forEach(function(x){
-      nCalls++;
-      var who=callerFor(curDay,curApp.pkg,x.t);
-      var row=el("div","amSessRow");
-      row.appendChild(el("div","amSessT",padT(x.t)));
-      row.appendChild(el("div","amSessD",(x.d||0)+" s"+(who?" · de "+who:"")));
-      row.appendChild(el("div","amSessTag quick","📞 Chamada (estimada)"));
-      cc.appendChild(row);
-    });
     $("amCallsEmpty").hidden=nCalls>0;
   }
-  var cn=$("amCall");if(cn){cn.textContent=isCall?"ℹ️ ✔ = chamada registrada pelo celular. Estimada = uso de menos de 1 min no app. Abriu o app = 1 min ou mais.":"";cn.hidden=!isCall}
+  var cn=$("amCall");if(cn){cn.textContent=isCall?"ℹ️ ✔ = chamada registrada pelo celular (só aparece chamada de verdade). Toque rápido = abriu o app por menos de 1 min. Abriu o app = 1 min ou mais.":"";cn.hidden=!isCall}
 }
 function openAppDetail(a){
   curApp=a;
