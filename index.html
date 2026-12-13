@@ -96,6 +96,13 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
 .amSessTag.grp{background:#1a2440;color:#7aa2ff}
 .amSessSub{font-size:12px;color:var(--mut);opacity:.8;margin-top:2px}
 .amNote{font-size:11px;margin-top:10px}
+.amSplit{display:flex;gap:10px;align-items:flex-start}
+.amCol{flex:1;min-width:0}
+.amSplit .amSessRow{flex-wrap:wrap;gap:2px 6px;font-size:12px}
+.amSplit .amSessT{min-width:0}
+.amSplit .amSessD{flex:1 1 60px;min-width:0}
+.amSplit .amSessTag{font-size:10px;padding:2px 6px}
+#appModal .modalBox{max-width:480px}
 /* ---- histórico sem internet ---- */
 .act.offBtn{color:var(--pri);font-weight:600}
 #offBox{border:1px solid var(--pri);border-radius:18px;padding:12px;margin:4px 0 8px;background:#050806}
@@ -203,13 +210,17 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
     <div class="amSectionLbl">Uso por hora</div>
     <div class="amChart" id="amChart"></div>
     <div class="amChartAxis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
-    <div class="amSectionLbl" id="amSessLbl">Sessões (início, duração)</div>
-    <div id="amSessions"></div>
-    <div class="mut" id="amEmpty" hidden style="margin-top:8px">Sem uso registrado nesse dia.</div>
-    <div id="amCallsBox" hidden>
-      <div class="amSectionLbl" style="color:#ffb300">📞 Histórico de chamadas</div>
-      <div id="amCalls"></div>
-      <div class="mut" id="amCallsEmpty" hidden style="margin-top:8px">Nenhuma chamada nesse dia.</div>
+    <div class="amSplit">
+      <div class="amCol">
+        <div class="amSectionLbl" id="amSessLbl">Sessões (início, duração)</div>
+        <div id="amSessions"></div>
+        <div class="mut" id="amEmpty" hidden style="margin-top:8px">Sem uso registrado nesse dia.</div>
+      </div>
+      <div class="amCol" id="amCallsBox" hidden>
+        <div class="amSectionLbl" style="color:#ffb300">📞 Histórico de chamadas</div>
+        <div id="amCalls"></div>
+        <div class="mut" id="amCallsEmpty" hidden style="margin-top:8px">Nenhuma chamada nesse dia.</div>
+      </div>
     </div>
     <div class="mut amNote">⏱️ Os dias mais antigos (depois de 3) somem sozinhos.</div>
   </div>
