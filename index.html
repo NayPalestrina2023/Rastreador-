@@ -54,8 +54,11 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
 /* ---- apps usados: ícones clicáveis ---- */
 #appUsageBox{margin-top:12px}
 #appUsageBox .lbl{font-size:13px;color:var(--mut);margin-bottom:8px}
-.appIcons{display:flex;flex-wrap:wrap;gap:8px}
-.appIcons .aBtn{background:#0d140f;border:1px solid var(--bd);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;min-width:60px}
+.appIcons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.appIcons .aBtn{background:#0d140f;border:1px solid var(--bd);border-radius:14px;padding:8px 10px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;cursor:pointer;min-width:0;text-align:left}
+.appIcons .aBtn .aTxt{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.appIcons .aBtn .aTxt .lb2{max-width:100%}
+.appIcons .aBtn .ic2{flex-shrink:0}
 .appIcons .aBtn:active{border-color:var(--pri)}
 .appIcons .aBtn.nowApp{border-color:var(--pri);box-shadow:0 0 10px rgba(61,255,127,.45)}
 .appIcons .aBtn.nowApp .lb2{color:var(--pri);font-weight:700}
@@ -316,7 +319,7 @@ function touchExact(s,x){var out=[];var la=s.last_active?new Date(s.last_active)
   if(so&&so>la+5000)out.push("💡 A tela acendeu às "+hhmm(so)+" sem desbloquear (notificação ou ligação tocando)");
   if(x.call&&x.call.start){var cs=new Date(x.call.start).getTime(),ce=x.call.end?new Date(x.call.end).getTime():0;
     var k=x.call.kind==="app"?"Chamada por app"+(x.call.app?" ("+x.call.app+")":""):"Ligação normal";
-    var l="📞 "+k+": "+hhmm(cs);
+    var wh=x.call.who||x.call.number||"";var l="📞 "+k+(wh?" com "+wh:"")+": "+hhmm(cs);
     if(x.call.active)l+=" · em andamento agora";else if(ce)l+=" · durou "+durTxt(ce-cs);
     if(cs>la+5000)l+="\n     Não abriram o celular nessa chamada";
     out.push(l)}
@@ -505,9 +508,11 @@ function render(){
         var isNow=isNowApp(s,a,liveNow);
         var btn=el("div","aBtn"+(isNow?" nowApp":""));
         var icWrap=el("div","ic2");icWrap.appendChild(appIconEl(a,24));btn.appendChild(icWrap);
-        btn.appendChild(el("div","lb2",a.label||a.pkg||""));
-        if(isNow)btn.appendChild(el("div","lb2","▶️ agora"));
-        btn.appendChild(el("div","tm",a.last||""));if(isCallApp(a))btn.appendChild(el("div","lb2","📞 recebe ligação"));
+        var tx=el("div","aTxt");
+        tx.appendChild(el("div","lb2",a.label||a.pkg||""));
+        if(isNow)tx.appendChild(el("div","lb2","▶️ agora"));
+        tx.appendChild(el("div","tm",a.last||""));if(isCallApp(a))tx.appendChild(el("div","lb2","📞 recebe ligação"));
+        btn.appendChild(tx);
         btn.onclick=function(){openAppDetail(a)};
         ai.appendChild(btn);
       });
@@ -519,10 +524,12 @@ function render(){
       todayNotif.forEach(function(a){
         var btn=el("div","aBtn");
         var icWrap=el("div","ic2");icWrap.appendChild(appIconEl(a,24));btn.appendChild(icWrap);
-        btn.appendChild(el("div","lb2",a.label||a.pkg||""));
+        var tx=el("div","aTxt");
+        tx.appendChild(el("div","lb2",a.label||a.pkg||""));
         var real=unreadRealCount(a);
         var unseen=real!==null?real:notifUnseenCount(s.id,a.pkg,a.count||0);
-        btn.appendChild(el("div","tm"+(unseen>0?" warn":""),unseen>0?(unseen+(unseen>1?" não lidas":" não lida")):"✓ lidas"));
+        tx.appendChild(el("div","tm"+(unseen>0?" warn":""),unseen>0?(unseen+(unseen>1?" não lidas":" não lida")):"✓ lidas"));
+        btn.appendChild(tx);
         btn.onclick=function(){openNotifDetail(a,s.id)};
         ni.appendChild(btn);
       });
