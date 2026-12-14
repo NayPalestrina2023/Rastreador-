@@ -463,7 +463,7 @@ function render(){
     // apps usados: tenta ler como JSON (formato novo com detalhes); se não der, mostra texto puro (formato antigo/aviso)
     var appData=null;
     var extra=null;
-    if(s.app_usage){try{var parsed=JSON.parse(s.app_usage);if(Array.isArray(parsed))appData=parsed;else if(parsed&&typeof parsed==="object"){extra=parsed;if(Array.isArray(parsed.apps))appData=parsed.apps;lastExtra=parsed;lastHist=Array.isArray(parsed.hist)?parsed.hist:null;lastNotif=Array.isArray(parsed.notif)?parsed.notif:null}}catch(e){}}
+    if(s.app_usage){try{var parsed=JSON.parse(s.app_usage);if(Array.isArray(parsed))appData=parsed;else if(parsed&&typeof parsed==="object"){extra=parsed;if(parsed.icons&&typeof parsed.icons==="object")mergeIcons(parsed.icons);if(Array.isArray(parsed.apps))appData=parsed.apps;lastExtra=parsed;lastHist=Array.isArray(parsed.hist)?parsed.hist:null;lastNotif=Array.isArray(parsed.notif)?parsed.notif:null}}catch(e){}}
     var inCall=!!(extra&&extra.call&&extra.call.active);
     var laT=s.last_active?new Date(s.last_active).getTime():0;
     var onlineNow=laT&&(Date.now()-laT<120000);
@@ -606,8 +606,20 @@ var realIcons={
   "com.netflix.mediaclient":"logos:netflix-icon",
   "com.google.android.apps.maps":"logos:google-maps"
 };
+var iconCache={};
+try{iconCache=JSON.parse(localStorage.getItem("appicons_v1")||"{}")||{}}catch(e){iconCache={}}
+function mergeIcons(o){var ch=false;Object.keys(o).forEach(function(k){var v=o[k];if(typeof v==="string"&&v.length>20){iconCache[k]="data:image/png;base64,"+v;ch=true}});
+  if(ch){try{localStorage.setItem("appicons_v1",JSON.stringify(iconCache))}catch(e){}}}
 function appIconEl(a,size){
   size=size||24;
+  var li=iconCache[a.pkg];
+  if(li){
+    var im=document.createElement("img");
+    im.src=li;
+    im.style.cssText="width:"+size+"px;height:"+size+"px;border-radius:7px;display:block";
+    im.onerror=function(){var sp=document.createElement("span");sp.style.fontSize=size+"px";sp.textContent=a.icon||"📱";im.replaceWith(sp)};
+    return im;
+  }
   var slug=realIcons[a.pkg];
   if(slug){
     var img=document.createElement("img");
