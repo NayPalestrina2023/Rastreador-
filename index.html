@@ -135,16 +135,6 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
 
 <div id="alertBox" hidden style="position:fixed;top:0;left:0;right:0;z-index:9998;background:#ffb300;color:#000;font-weight:700;padding:16px 14px;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.6)"></div>
 <div id="vLoad" style="padding:60px 16px;text-align:center;color:var(--pri)">Carregando…</div>
-
-<!-- CHAVE DE ACESSO -->
-<div id="vKey" hidden style="padding:30px 16px">
-  <h2>🔑 Chave de acesso</h2>
-  <p class="mut">Digite a chave que você recebeu para usar este app.</p>
-  <input id="keyInput" placeholder="Ex.: NRS-7F2K-9QXZ" style="text-transform:uppercase">
-  <button class="pri" id="keyGo" style="width:100%;margin-top:8px">Continuar</button>
-  <p class="mut" id="keyMsg" style="color:#ffb300"></p>
-</div>
-
 <!-- LOGIN -->
 <div id="vLogin" hidden style="padding:30px 16px">
   <h2>📍 Encontrar Dispositivo</h2>
@@ -322,10 +312,10 @@ function pnShort(j){if(!j)return"";var a=j.address;
   if(!a)return(j.display_name||"").split(",").slice(0,2).join(",");
   var r=a.road||a.pedestrian||a.footway||a.amenity||a.shop||"",b=a.suburb||a.neighbourhood||a.quarter||a.city_district||"",c=a.city||a.town||a.village||a.municipality||"";
   return [r,b,c].filter(Boolean).slice(0,3).join(", ")||(j.display_name||"").split(",").slice(0,2).join(",")}
-function placeName(la,lo,cb){var k=pnKey(la,lo);
+function placeName(la,lo,cb,prio){var k=pnKey(la,lo);
   if(pnCache[k]){cb(pnCache[k]);return}
   try{var v=localStorage.getItem("pn_"+k);if(v){pnCache[k]=v;cb(v);return}}catch(e){}
-  pnQueue.push({k:k,la:la,lo:lo,cb:cb});pnNext()}
+  var it0={k:k,la:la,lo:lo,cb:cb};if(prio)pnQueue.unshift(it0);else pnQueue.push(it0);pnNext()}
 function pnNext(){if(pnBusy||!pnQueue.length)return;pnBusy=true;var it=pnQueue.shift();
   if(pnCache[it.k]){it.cb(pnCache[it.k]);pnBusy=false;pnNext();return}
   fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=pt-BR&lat="+it.la+"&lon="+it.lo)
@@ -400,49 +390,9 @@ sb.auth.onAuthStateChange(function(ev,s){
     else if(ev==="SIGNED_OUT"||ev==="INITIAL_SESSION"){entered=false;leave()}
   },0);
 });
-/* ---------- CHAVE DE ACESSO ---------- */
-var accessKeyOk=false;
-async function validarChave(k){
-  if(!k)return false;
-  try{
-    var r=await sb.from("access_keys").select("status").eq("access_key",k.trim().toUpperCase()).maybeSingle();
-    return !!(r.data&&r.data.status==="active");
-  }catch(e){return false}
-}
-function showKeyGate(msg){
-  $("vLoad").hidden=true;$("vLogin").hidden=true;$("vApp").hidden=true;
-  $("vKey").hidden=false;$("keyMsg").textContent=msg||"";
-}
-async function ensureKey(){
-  if(accessKeyOk)return true;
-  var k=null;try{k=localStorage.getItem("nrs_access_key")}catch(e){}
-  if(!k){showKeyGate();return false}
-  var ok=await validarChave(k);
-  if(!ok){showKeyGate("Chave inválida ou suspensa. Fale com quem te vendeu o acesso.");return false}
-  accessKeyOk=true;return true;
-}
-$("keyGo").onclick=async function(){
-  var k=$("keyInput").value.trim();
-  if(!k){$("keyMsg").textContent="Digite a chave";return}
-  $("keyMsg").textContent="Conferindo…";
-  var ok=await validarChave(k);
-  if(!ok){$("keyMsg").textContent="Chave inválida ou suspensa.";return}
-  try{localStorage.setItem("nrs_access_key",k.trim().toUpperCase())}catch(e){}
-  accessKeyOk=true;$("vKey").hidden=true;
-  if(user)enter();else leave();
-};
-// confere a chave de novo de tempos em tempos (pra travar na hora se for suspensa)
-setInterval(async function(){
-  if(!accessKeyOk)return;
-  var k=null;try{k=localStorage.getItem("nrs_access_key")}catch(e){}
-  var ok=await validarChave(k);
-  if(!ok){accessKeyOk=false;try{await sb.auth.signOut({scope:"local"})}catch(e){}showKeyGate("Seu acesso foi suspenso. Fale com quem te vendeu.")}
-},60000);
+function leave(){$("vLoad").hidden=true;$("vLogin").hidden=false;$("vApp").hidden=true;if(timer){clearInterval(timer);timer=null}if(chan){sb.removeChannel(chan);chan=null}}
 
-async function leave(){if(!(await ensureKey()))return;$("vLoad").hidden=true;$("vLogin").hidden=false;$("vApp").hidden=true;if(timer){clearInterval(timer);timer=null}if(chan){sb.removeChannel(chan);chan=null}}
-
-async function enter(){
-  if(!(await ensureKey()))return;
+function enter(){
   $("vLoad").hidden=true;$("vLogin").hidden=true;$("vApp").hidden=false;$("who").textContent=user.email;updAcct();
   if(!map){
     map=L.map("map").setView([-2.0,-54.07],13);
@@ -480,6 +430,9 @@ async function load(){
 }
 function find(id){return devs.find(function(d){return d.id===id})}
 
+var liveNames={};
+function isMoving(d){var p=d.points;if(!p||p.length<2)return false;var l=p[p.length-1],q=p[p.length-2],dt=(l[2]-q[2])/1000;
+  if(Date.now()-l[2]>120000)return false;return dt>0&&(dist([q[0],q[1]],[l[0],l[1]])/dt)*3.6>3}
 function render(){
   if(sel&&chaseRestoredFor!==sel){chaseRestoredFor=sel;restoreChaseFor(sel)}
   if(sel&&iconMissing&&Date.now()-iconFetchAt>60000){iconMissing=false;iconFetchAt=Date.now();loadIcons(sel)}
@@ -559,18 +512,17 @@ function render(){
     }
     $("dNet").textContent=nt.join("\n");$("dNet").style.whiteSpace="pre-line";
     var oldPlaceNow=document.getElementById("dPlaceNow");if(oldPlaceNow)oldPlaceNow.remove();
-    if(st){
-      var dm=Date.now()-st.since;
-      var phLa=st.la!=null?st.la:s.lat,phLo=st.lo!=null?st.lo:s.lng;
+    if(s.lat!=null){
       var placeEl=el("div");placeEl.id="dPlaceNow";placeEl.style.cssText="margin-top:6px;font-size:14px";
       placeEl.appendChild(document.createTextNode("📍 Nesse local agora: "));
-      var nameSpan=el("b","warn",dm<120000?"chegando...":"localizando...");
+      var nameSpan=el("b","warn",liveNames[s.id]||"localizando...");
       placeEl.appendChild(nameSpan);
-      var whenTxt=dm<120000?"chegou agora":(st.full?"desde "+hhmm(st.since)+" (há pelo menos "+durTxt(dm)+")":"desde "+hhmm(st.since)+" (há "+durTxt(dm)+")");
-      placeEl.appendChild(el("span","mut"," · "+whenTxt));
+      var whenTxt="";
+      if(isMoving(s))whenTxt="em movimento";
+      else if(st){var dm=Date.now()-st.since;whenTxt=dm<120000?"chegou agora":(st.full?"desde "+hhmm(st.since)+" (há pelo menos "+durTxt(dm)+")":"desde "+hhmm(st.since)+" (há "+durTxt(dm)+")")}
+      if(whenTxt)placeEl.appendChild(el("span","mut"," · "+whenTxt));
       $("dNet").insertAdjacentElement("afterend",placeEl);
-      if(phLa!=null&&phLo!=null)placeName(phLa,phLo,function(n){try{nameSpan.textContent=n||"local sem nome identificado"}catch(e){}});
-      else nameSpan.textContent="local sem nome identificado";
+      placeName(s.lat,s.lng,function(n){if(n)liveNames[s.id]=n;try{nameSpan.textContent=n||liveNames[s.id]||"local sem nome identificado"}catch(e){}},true);
     }
     var ab=$("appUsageBox"),ai=$("appIcons");ai.textContent="";
     if(appData&&appData.length){
@@ -628,14 +580,16 @@ function render(){
         var a2=el("div","amSessD","ficou "+durTxt((pt.t||Date.now())-pt.f));
         var gm=el("a","amSessTag use","Google Maps");gm.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(pt.la+","+pt.lo);gm.target="_blank";gm.style.textDecoration="none";gm.onclick=function(e){e.stopPropagation()};
         var nm=el("div","mut amNote","📍 buscando o nome do local…");nm.style.cssText="flex-basis:100%;margin:0";
-        placeName(pt.la,pt.lo,function(n){nm.textContent="📍 "+(n||((+pt.la).toFixed(5)+", "+(+pt.lo).toFixed(5)))});
+        var ongoing=!pt.t&&s.lat!=null,qa=ongoing?s.lat:pt.la,qo=ongoing?s.lng:pt.lo;
+        if(ongoing&&liveNames[s.id])nm.textContent="📍 "+liveNames[s.id];
+        placeName(qa,qo,function(n){nm.textContent="📍 "+(n||(ongoing&&liveNames[s.id])||((+qa).toFixed(5)+", "+(+qo).toFixed(5)))},ongoing);
         row.onclick=function(){showPlace(pt)};
         row.appendChild(a1);row.appendChild(a2);row.appendChild(gm);row.appendChild(nm);pl.appendChild(row)});
       pl.appendChild(el("div","mut amNote","Toque num local para ver no mapa do site. O nome vem do OpenStreetMap e pode ser só a rua."))
     } else { pb.hidden=true }
     var g=$("gm");g.hidden=s.lat==null;if(s.lat!=null)g.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(s.lat+","+s.lng);
     $("lostTxt").textContent=s.lost?"Desmarcar como perdido":"Marcar como perdido";
-    $("aThis").textContent=myId===s.id?"✔ Este celular está sendo usado para rastrear":"📱 Este é o celular que estou usando agora";
+    $("aThis").textContent=(myId===s.id&&watchId!==null)?"✔ Este celular está sendo usado para rastrear":"📱 Este é o celular que estou usando agora";
     if(!histOn&&s.points&&s.points.length>1)line=L.polyline(s.points.map(function(p){return[p[0],p[1]]}),{color:"#3dff7f",weight:4}).addTo(map)}
 }
 
@@ -956,12 +910,12 @@ $("aLost").onclick=function(){var d=find(sel);if(d.lost)sb.from("devices").updat
 $("lOk").onclick=function(){sb.from("devices").update({lost:true,lost_msg:$("lMsg").value.trim()}).eq("id",sel).then(function(){$("lostBox").hidden=true;load()})};
 $("aDel").onclick=function(){if(!delArm){delArm=true;$("delTxt").textContent="Toque de novo para confirmar";return}
   var id=sel;if(myId===id)stopTrack();sel=null;delArm=false;sb.from("devices").delete().eq("id",id).then(load)};
-$("aThis").onclick=function(){if(myId===sel)return;myId=sel;try{localStorage.setItem("meuId",myId)}catch(e){}
+$("aThis").onclick=function(){if(myId===sel&&watchId!==null)return;myId=sel;try{localStorage.setItem("meuId",myId)}catch(e){}
   try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}startTrack();render()};
 
 /* ---------- NO CELULAR RASTREADO ---------- */
 function beep(){unlockAudio();if(!ac)return;try{if(ac.state==="suspended")ac.resume()}catch(e){}var n=0,iv=setInterval(function(){var o=ac.createOscillator(),g=ac.createGain();o.type="square";o.frequency.value=n%2?880:660;g.gain.value=.9;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.35);if(navigator.vibrate)navigator.vibrate(300);if(++n>=40)clearInterval(iv)},500)}
-function cmds(){if(myId&&!find(myId)){stopTrack();return}var d=myId&&find(myId);if(!d)return;
+function cmds(){if(myId&&!find(myId)){stopTrack();return}var d=myId&&find(myId);if(!d)return;if(watchId===null)startTrack();
   var r=Number(d.ring||0);if(lastRing===null)lastRing=r;else if(r>lastRing){lastRing=r;beep()}
   $("lost").style.display=d.lost?"flex":"none";$("lostMsg").textContent=d.lost_msg||""}
 function dist(a,b){var R=6371000,p=Math.PI/180,x=Math.sin((b[0]-a[0])*p/2),y=Math.sin((b[1]-a[1])*p/2);return 2*R*Math.asin(Math.sqrt(x*x+Math.cos(a[0]*p)*Math.cos(b[0]*p)*y*y))}
@@ -969,26 +923,30 @@ function netLabel(){var c=navigator.connection;if(!navigator.onLine)return"Sem i
   var t={wifi:"Wi-Fi",cellular:"Dados móveis",ethernet:"Cabo",bluetooth:"Bluetooth",none:"Sem internet"}[c.type]||"";
   var e=c.effectiveType?c.effectiveType.toUpperCase():"";return(t||"Internet")+(e?" ("+e+")":"")}
 async function save(pos){
-  var c=[pos.coords.latitude,pos.coords.longitude],now=Date.now();
-  if(lastPt&&now-lastSave<6000&&dist(lastPt,c)<10)return;lastSave=now;lastPt=c;
+  lastFix=Date.now();var c=[pos.coords.latitude,pos.coords.longitude],now=Date.now();
+  if(lastPt&&now-lastSave<2000&&dist(lastPt,c)<10)return;lastSave=now;lastPt=c;
   var d=find(myId),pts=(d&&d.points)?d.points.slice():[];pts.push([+c[0].toFixed(6),+c[1].toFixed(6),now]);if(pts.length>300)pts.shift();
   var bat=null;try{if(navigator.getBattery)bat=Math.round((await navigator.getBattery()).level*100)}catch(e){}
   var net=netLabel();
-  await sb.from("devices").update({lat:c[0],lng:c[1],acc:Math.round(pos.coords.accuracy),bat:bat,net:net,last_seen:new Date(now).toISOString(),points:pts}).eq("id",myId);
+  await sb.from("devices").update({lat:c[0],lng:c[1],acc:Math.round(pos.coords.accuracy),bat:bat,net:net,last_seen:new Date(now).toISOString(),points:pts}).eq("id",myId).then(function(r){if(r&&r.error){$("bar").style.display="block";$("bar").style.background="var(--bad)";$("bar").textContent="Erro ao enviar localização: "+r.error.message}});
 }
+var pollId=null,lastFix=0;
+function restartWatch(){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=navigator.geolocation.watchPosition(save,function(){},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+function poll(){if(watchId===null||document.visibilityState!=="visible")return;if(Date.now()-lastFix>30000)restartWatch();navigator.geolocation.getCurrentPosition(save,function(){},{enableHighAccuracy:true,maximumAge:0,timeout:15000})}
 function startTrack(){
   if(!myId||!navigator.geolocation||watchId!==null)return;
+  if(!pollId)pollId=setInterval(poll,10000);
   $("bar").style.display="block";$("bar").style.background="var(--ok)";$("bar").textContent="📡 Este celular está compartilhando a localização";
-  watchId=navigator.geolocation.watchPosition(save,function(e){$("bar").style.background="var(--bad)";$("bar").textContent=e.code===1?"Permissão de localização negada":"Sem sinal de localização"},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+  watchId=navigator.geolocation.watchPosition(save,function(e){$("bar").style.background="var(--bad)";$("bar").textContent=e.code===1?"Permissão de localização negada":"Sem sinal de localização"},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
   try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){})}catch(e){}
 }
-function stopTrack(){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;try{if(lock)lock.release()}catch(e){}$("bar").style.display="none";$("lost").style.display="none";myId=null;try{localStorage.removeItem("meuId")}catch(e){}}
+function stopTrack(){if(pollId){clearInterval(pollId);pollId=null}if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;try{if(lock)lock.release()}catch(e){}$("bar").style.display="none";$("lost").style.display="none";myId=null;try{localStorage.removeItem("meuId")}catch(e){}}
 document.addEventListener("visibilitychange",function(){
   if(document.visibilityState!=="visible"||watchId===null)return;
   if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){});
   /* a tela ficou apagada ou o navegador em segundo plano: o GPS pausa nesse tempo.
      ao voltar, pede a localização atual na hora, sem esperar o próximo ciclo (até 30 s). */
-  lastSave=0;navigator.geolocation.getCurrentPosition(save,function(){},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  lastSave=0;restartWatch();navigator.geolocation.getCurrentPosition(save,function(){},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
 });
 
 /* ---------- NOVAS FUNÇÕES: distância, reaparecer, zona segura, PDF ---------- */
@@ -997,7 +955,7 @@ function animateMarker(marker,to){
   var from=marker.getLatLng(),fromA=[from.lat,from.lng];
   if(Math.abs(fromA[0]-to[0])<0.0000005&&Math.abs(fromA[1]-to[1])<0.0000005)return;
   if(marker._moveRAF)cancelAnimationFrame(marker._moveRAF);
-  var dur=5500,t0=performance.now();
+  var dur=800,t0=performance.now();
   function step(now){
     var p=Math.min(1,(now-t0)/dur);
     marker.setLatLng([fromA[0]+(to[0]-fromA[0])*p,fromA[1]+(to[1]-fromA[1])*p]);
