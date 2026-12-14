@@ -431,6 +431,7 @@ async function load(){
 function find(id){return devs.find(function(d){return d.id===id})}
 
 function render(){
+  if(sel&&chaseRestoredFor!==sel){chaseRestoredFor=sel;restoreChaseFor(sel)}
   var L2=$("list");L2.textContent="";
   devs.forEach(function(d){var c=el("div","card dev"+(d.id===sel?" on":""));c.appendChild(el("div","ic","📱"));
     var m=el("div");m.appendChild(el("div","nm",d.name));m.appendChild(el("div","mut",d.email||""));
@@ -1022,7 +1023,15 @@ $("aDist").onclick=function(){
 };
 
 /* ---------- MODO PERSEGUIÇÃO ---------- */
-var chaseOn=false,chasePrevPt=null,chaseZoomed=false;
+var chaseOn=false,chasePrevPt=null,chaseZoomed=false,chaseRestoredFor=null;
+function saveChase(id,on){try{localStorage.setItem("chase_"+id,on?"1":"0")}catch(e){}}
+function restoreChaseFor(id){
+  var v=null;try{v=localStorage.getItem("chase_"+id)}catch(e){}
+  chaseOn=v==="1";chasePrevPt=null;chaseZoomed=false;
+  $("chaseTxt").textContent=chaseOn?"(ligado)":"";
+  $("chaseBar").hidden=!chaseOn;
+  if(chaseOn)updateChase();
+}
 function bearingTxt(a,b){
   var dy=b[1]-a[1],dx=b[0]-a[0],ang=Math.atan2(dy,dx)*180/Math.PI;ang=(ang+360)%360;
   var dirs=["↑ N","↗ NE","→ L","↘ SE","↓ S","↙ SO","← O","↖ NO"];
@@ -1051,6 +1060,7 @@ $("aChase").onclick=function(){
   chaseOn=!chaseOn;chasePrevPt=null;chaseZoomed=false;
   $("chaseTxt").textContent=chaseOn?"(ligado)":"";
   $("chaseBar").hidden=!chaseOn;
+  saveChase(sel,chaseOn);
   if(chaseOn)updateChase();
 };
 var _cmds=cmds;cmds=function(){_cmds();updateChase()};
