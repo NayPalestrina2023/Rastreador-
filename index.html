@@ -432,6 +432,7 @@ function find(id){return devs.find(function(d){return d.id===id})}
 
 function render(){
   if(sel&&chaseRestoredFor!==sel){chaseRestoredFor=sel;restoreChaseFor(sel)}
+  if(sel&&iconMissing&&Date.now()-iconFetchAt>60000){iconMissing=false;iconFetchAt=Date.now();loadIcons(sel)}
   var L2=$("list");L2.textContent="";
   devs.forEach(function(d){var c=el("div","card dev"+(d.id===sel?" on":""));c.appendChild(el("div","ic","📱"));
     var m=el("div");m.appendChild(el("div","nm",d.name));m.appendChild(el("div","mut",d.email||""));
@@ -610,6 +611,14 @@ var iconCache={};
 try{iconCache=JSON.parse(localStorage.getItem("appicons_v1")||"{}")||{}}catch(e){iconCache={}}
 function mergeIcons(o){var ch=false;Object.keys(o).forEach(function(k){var v=o[k];if(typeof v==="string"&&v.length>20){iconCache[k]="data:image/png;base64,"+v;ch=true}});
   if(ch){try{localStorage.setItem("appicons_v1",JSON.stringify(iconCache))}catch(e){}}}
+var iconMissing=true,iconFetchAt=0;
+// Ícones reais guardados no Supabase (o app manda uma vez só, e aqui eles ficam salvos no navegador)
+async function loadIcons(id){
+  try{
+    var r=await sb.from("app_icons").select("pkg,icon").eq("device_id",id);
+    if(r&&r.data&&r.data.length){var o={};r.data.forEach(function(x){o[x.pkg]=x.icon});mergeIcons(o);render()}
+  }catch(e){}
+}
 function appIconEl(a,size){
   size=size||24;
   var li=iconCache[a.pkg];
@@ -620,6 +629,7 @@ function appIconEl(a,size){
     im.onerror=function(){var sp=document.createElement("span");sp.style.fontSize=size+"px";sp.textContent=a.icon||"📱";im.replaceWith(sp)};
     return im;
   }
+  if(!iconCache[a.pkg])iconMissing=true;
   var slug=realIcons[a.pkg];
   if(slug){
     var img=document.createElement("img");
