@@ -135,6 +135,16 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--pri)
 
 <div id="alertBox" hidden style="position:fixed;top:0;left:0;right:0;z-index:9998;background:#ffb300;color:#000;font-weight:700;padding:16px 14px;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.6)"></div>
 <div id="vLoad" style="padding:60px 16px;text-align:center;color:var(--pri)">Carregando…</div>
+
+<!-- CHAVE DE ACESSO -->
+<div id="vKey" hidden style="padding:30px 16px">
+  <h2>🔑 Chave de acesso</h2>
+  <p class="mut">Digite a chave que você recebeu para usar este app.</p>
+  <input id="keyInput" placeholder="Ex.: NRS-7F2K-9QXZ" style="text-transform:uppercase">
+  <button class="pri" id="keyGo" style="width:100%;margin-top:8px">Continuar</button>
+  <p class="mut" id="keyMsg" style="color:#ffb300"></p>
+</div>
+
 <!-- LOGIN -->
 <div id="vLogin" hidden style="padding:30px 16px">
   <h2>📍 Encontrar Dispositivo</h2>
@@ -390,9 +400,49 @@ sb.auth.onAuthStateChange(function(ev,s){
     else if(ev==="SIGNED_OUT"||ev==="INITIAL_SESSION"){entered=false;leave()}
   },0);
 });
-function leave(){$("vLoad").hidden=true;$("vLogin").hidden=false;$("vApp").hidden=true;if(timer){clearInterval(timer);timer=null}if(chan){sb.removeChannel(chan);chan=null}}
+/* ---------- CHAVE DE ACESSO ---------- */
+var accessKeyOk=false;
+async function validarChave(k){
+  if(!k)return false;
+  try{
+    var r=await sb.from("access_keys").select("status").eq("access_key",k.trim().toUpperCase()).maybeSingle();
+    return !!(r.data&&r.data.status==="active");
+  }catch(e){return false}
+}
+function showKeyGate(msg){
+  $("vLoad").hidden=true;$("vLogin").hidden=true;$("vApp").hidden=true;
+  $("vKey").hidden=false;$("keyMsg").textContent=msg||"";
+}
+async function ensureKey(){
+  if(accessKeyOk)return true;
+  var k=null;try{k=localStorage.getItem("nrs_access_key")}catch(e){}
+  if(!k){showKeyGate();return false}
+  var ok=await validarChave(k);
+  if(!ok){showKeyGate("Chave inválida ou suspensa. Fale com quem te vendeu o acesso.");return false}
+  accessKeyOk=true;return true;
+}
+$("keyGo").onclick=async function(){
+  var k=$("keyInput").value.trim();
+  if(!k){$("keyMsg").textContent="Digite a chave";return}
+  $("keyMsg").textContent="Conferindo…";
+  var ok=await validarChave(k);
+  if(!ok){$("keyMsg").textContent="Chave inválida ou suspensa.";return}
+  try{localStorage.setItem("nrs_access_key",k.trim().toUpperCase())}catch(e){}
+  accessKeyOk=true;$("vKey").hidden=true;
+  if(user)enter();else leave();
+};
+// confere a chave de novo de tempos em tempos (pra travar na hora se for suspensa)
+setInterval(async function(){
+  if(!accessKeyOk)return;
+  var k=null;try{k=localStorage.getItem("nrs_access_key")}catch(e){}
+  var ok=await validarChave(k);
+  if(!ok){accessKeyOk=false;try{await sb.auth.signOut({scope:"local"})}catch(e){}showKeyGate("Seu acesso foi suspenso. Fale com quem te vendeu.")}
+},60000);
 
-function enter(){
+async function leave(){if(!(await ensureKey()))return;$("vLoad").hidden=true;$("vLogin").hidden=false;$("vApp").hidden=true;if(timer){clearInterval(timer);timer=null}if(chan){sb.removeChannel(chan);chan=null}}
+
+async function enter(){
+  if(!(await ensureKey()))return;
   $("vLoad").hidden=true;$("vLogin").hidden=true;$("vApp").hidden=false;$("who").textContent=user.email;updAcct();
   if(!map){
     map=L.map("map").setView([-2.0,-54.07],13);
