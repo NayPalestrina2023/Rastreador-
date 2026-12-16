@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel Admin - Chaves</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif;padding-bottom:40px}
+.wrap{max-width:420px;margin:0 auto;padding:16px}
+h1{color:#3dff7f;font-size:20px;margin:16px 0}
+h2{color:#3dff7f;font-size:17px;margin:22px 0 8px}
+.card{background:#070b09;border:1px solid #1b5a38;border-radius:12px;padding:12px;margin-bottom:10px}
+.btn{display:block;width:100%;text-align:center;background:#3dff7f;color:#03140a;font-weight:600;font-size:14px;padding:12px 0;border-radius:9px;border:none;cursor:pointer;margin-top:10px}
+.btn.warn{background:#ffb300}
+.btn.ok{background:#3dff7f}
+.btn.ghost{background:#1a1a1a;color:#ffb300}
+.btn.small{width:auto;display:inline-block;padding:6px 12px;margin:0;font-size:12px}
+input{width:100%;background:#000;color:#fff;border:1px solid #1b5a38;border-radius:8px;padding:10px;font-size:14px;margin-top:6px}
+.pill{font-size:11px;padding:3px 9px;border-radius:999px;font-weight:600}
+.pill.active{background:#0f2a18;color:#3dff7f}
+.pill.suspended{background:#3a2a0d;color:#ffb300}
+.key{font-family:monospace;color:#9aa6a0;font-size:12px;margin-top:4px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sub{color:#9aa6a0;font-size:12px}
+.msg{color:#ffb300;font-size:13px;margin-top:10px;min-height:18px}
+.hide{display:none}
+select{background:#000;color:#fff;border:1px solid #1b5a38;border-radius:8px;padding:10px;font-size:14px;margin-top:6px;width:100%}
+.row input,.row select{margin-top:6px}
+input[type=radio]{width:auto;margin:0 6px 0 0}
+.cp{background:#0f2a18;border:1px solid #1b5a38;border-radius:8px;padding:5px 9px;font-size:15px;cursor:pointer;color:#fff;line-height:1}
+.cp.ok{background:#3dff7f;color:#03140a}
+/* marca */
+#brand{margin:18px 12px 28px;padding:18px 14px;text-align:center;background:#070b09;border:2px solid #3dff7f;border-radius:28px}
+#brand .t{color:#3dff7f;font-size:26px;font-weight:700}#brand .n{color:#fff;font-weight:700;font-size:18px;margin:10px 0}
+#brand .r{color:#3dff7f;font-size:15px;margin-bottom:8px}#brand .d{color:#aab2ae;font-size:12px;margin-bottom:8px}#brand .c{color:#7d8682;font-size:12px}
+#wm{position:fixed;inset:0;pointer-events:none;z-index:9000;background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='340' height='170'><text x='170' y='85' text-anchor='middle' transform='rotate(-25 170 85)' font-family='sans-serif' font-size='13' font-weight='700' letter-spacing='1' fill='%233dff7f' fill-opacity='.17'>NR SYSTEMS® · Naiane Ramos da Silva</text></svg>");background-repeat:repeat}
+#brandTop{display:flex;align-items:center;gap:10px;margin:8px 12px 4px;padding:7px 12px;background:#070b09;border:1.5px solid #3dff7f;border-radius:18px}
+#brandTop img{width:48px;height:48px;border-radius:50%;border:2px solid #3dff7f;object-fit:cover;flex-shrink:0}
+#brandTop .t{color:#3dff7f;font-size:15px;font-weight:700;letter-spacing:1px;line-height:1.2}
+#brandTop .n{color:#fff;font-weight:700;font-size:12px;margin-top:1px}
+#brandTop .r{color:#3dff7f;font-size:10px;letter-spacing:1px;margin-top:1px}
+#brandTop .d{color:#aab2ae;font-size:9px;margin-top:1px}
+#brandTop .c{color:#7d8682;font-size:9px;margin-top:1px}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.grid2 .btn{margin:0}
+.avatar{width:42px;height:42px;border-radius:50%;border:2px solid #3dff7f;background:#0f2a18;color:#3dff7f;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;cursor:pointer;flex:none}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar.big{width:68px;height:68px;font-size:22px}
+</style>
+</head>
+<body>
+<div id="wm"></div>
+<div class="wrap">
+  <div id="brandTop"><img alt="Naiane Ramos da Silva" src="data:image/jpeg;base64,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"><div><div class="t">NR SYSTEMS®</div><div class="n">Naiane Ramos da Silva</div><div class="r">ANALISTA DE SISTEMAS</div><div class="d">ANÁLISE E DESENVOLVIMENTO DE SISTEMAS</div><div class="c">© 2026 · Todos os direitos reservados.</div></div></div>
+  <div class="row" style="margin:16px 0 6px">
+    <h1 style="margin:0">🔑 Painel admin</h1>
+    <button id="btnAvatar" class="avatar hide" title="Meu perfil"></button>
+  </div>
+
+  <!-- LOGIN / CRIAR CONTA DE ADMINISTRADOR -->
+  <div id="loginBox" class="card">
+    <div class="sub">E-mail</div>
+    <input id="aEmail" type="email" placeholder="seu@email.com" autocomplete="username">
+    <div class="sub" style="margin-top:8px">Senha</div>
+    <input id="aPw" type="password" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password">
+    <div id="codeBox" class="hide">
+      <div class="sub" style="margin-top:8px">Código de administrador</div>
+      <input id="aCode" type="text" placeholder="Código que a administradora principal te deu" autocapitalize="characters" autocomplete="off">
+    </div>
+    <button class="btn" id="btnLogin">Entrar</button>
+    <button class="btn ghost" id="btnSign">Criar minha conta de administrador</button>
+    <button class="btn ghost" id="btnForgot" style="background:#0d140f;color:#9aa6a0">Esqueci minha senha</button>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+
+  <!-- NOVA SENHA (depois de "Esqueci minha senha") -->
+  <div id="recBox" class="card hide">
+    <div style="font-weight:600">Criar nova senha</div>
+    <input id="newPw" type="password" placeholder="Nova senha (mínimo 6 caracteres)" autocomplete="new-password">
+    <input id="newPw2" type="password" placeholder="Repita a nova senha" autocomplete="new-password">
+    <button class="btn" id="btnSavePw">Salvar nova senha</button>
+    <div class="msg" id="recMsg"></div>
+  </div>
+
+  <!-- TELA INICIAL: CLIENTES -->
+  <div id="mainBox" class="hide">
+    <div class="row">
+      <div class="sub" id="meMail"></div>
+      <button class="btn ghost small" id="btnOut">Sair</button>
+    </div>
+    <button class="btn" id="btnNovo">+ Gerar nova chave</button>
+    <div id="novoBox" class="card hide">
+      <div class="sub">Nome do cliente</div>
+      <input id="novoNome" placeholder="Nome do cliente">
+      <div class="sub" style="margin-top:8px">WhatsApp (com DDD) ou e-mail (opcional)</div>
+      <input id="novoContato" placeholder="Ex.: 93 99999-0000">
+      <button class="btn ok" id="btnCriar">Criar chave</button>
+    </div>
+    <div id="lista"></div>
+  </div>
+
+  <!-- PERFIL DO ADMINISTRADOR -->
+  <div id="perfilBox" class="hide">
+    <button class="btn ghost" id="btnVoltar" style="margin-top:0">← Voltar ao painel</button>
+    <h2>👤 Perfil do administrador</h2>
+    <div class="card">
+      <div class="row" style="justify-content:flex-start;gap:14px">
+        <div id="perfAvatar" class="avatar big"></div>
+        <label class="btn ghost small" style="margin:0;cursor:pointer">📷 Trocar foto<input id="perfFoto" type="file" accept="image/*" class="hide"></label>
+      </div>
+      <div class="sub" style="margin-top:12px">Seu nome</div>
+      <input id="perfNome" placeholder="Seu nome">
+      <button class="btn ok" id="btnSalvarPerfil">Salvar perfil</button>
+      <div class="msg" id="perfMsg0"></div>
+    </div>
+
+    <div id="admArea" class="hide">
+      <h2>🔑 Chaves de administrador</h2>
+      <div class="card">
+        <div class="sub">Nome do novo administrador</div>
+        <input id="codNome" placeholder="Nome">
+        <div class="sub" style="margin-top:8px">Validade do acesso</div>
+        <select id="codVal">
+          <option value="none">Sem prazo</option>
+          <option value="7">7 dias</option>
+          <option value="30">30 dias</option>
+          <option value="90">90 dias</option>
+          <option value="date">Escolher data</option>
+        </select>
+        <input id="codData" type="datetime-local" class="hide">
+        <button class="btn ok" id="btnGerarCod">Gerar chave para administrador</button>
+        <div class="msg" id="perfMsg"></div>
+      </div>
+      <div id="listaCodigos"></div>
+      <h2>👥 Administradores</h2>
+      <div class="sub" style="margin-bottom:8px">Se você cancelar um administrador, os clientes dele também são cancelados. Ao reativar, eles voltam.</div>
+      <div id="listaAdm"></div>
+    </div>
+  </div>
+
+  <div id="brand"><div class="t">NR SYSTEMS®</div><div class="n">Naiane Ramos da Silva</div><div class="r">ANALISTA DE SISTEMAS</div><div class="d">ANÁLISE E DESENVOLVIMENTO DE SISTEMAS</div><div class="c">© 2026 · Todos os direitos reservados.</div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// A chave abaixo é a PUBLICÁVEL (a mesma do site). A chave secreta NÃO fica neste arquivo.
+var SUPABASE_URL = "https://wzygptyxddfznhsgazfa.supabase.co";
+var SUPABASE_KEY = "sb_publishable_LhJjc5wJDsjYYAYTeMAXsw_vbQGJOlO";
+
+var recovering = /type=recovery/.test(location.hash);
+var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage }
+});
+function $(id){ return document.getElementById(id) }
+function escapeHtml(s){ var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML }
+var meId = null, me = { role: "admin", name: "", photo: "" }, adminsMap = {}, ultimasChaves = [], novaFoto = null;
+
+/* ---------- utilidades ---------- */
+function fmtDataHora(d){ return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) }
+function fmtRestante(ms){
+  var m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mi = m % 60;
+  if (d > 0) return d + " d " + h + " h";
+  if (h > 0) return h + " h " + mi + " min";
+  return mi + " min";
+}
+async function copiarTexto(t){
+  try { await navigator.clipboard.writeText(t); return true } catch (e) {}
+  try { var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); var ok = document.execCommand("copy"); ta.remove(); return ok } catch (e) { return false }
+}
+function gerarChave(prefixo){
+  var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", s = (prefixo || "NRS") + "-";
+  var rnd = new Uint32Array(8); crypto.getRandomValues(rnd);
+  for (var g = 0; g < 2; g++){
+    for (var i = 0; i < 4; i++) s += chars[rnd[g * 4 + i] % chars.length];
+    if (g === 0) s += "-";
+  }
+  return s;
+}
+function iniciais(n){ var p = String(n || "?").trim().split(/\s+/); return ((p[0] || "?")[0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() }
+function setAvatar(el, foto, nome){
+  el.innerHTML = "";
+  if (foto) { var im = document.createElement("img"); im.src = foto; el.appendChild(im) }
+  else el.textContent = iniciais(nome);
+}
+function adminAtivo(a){
+  if (!a) return true;
+  if (a.status === "cancelado") return false;
+  if (a.expires_at && new Date(a.expires_at).getTime() <= Date.now()) return false;
+  return true;
+}
+
+/* ---------- telas ---------- */
+function verTela(qual){
+  ["loginBox","recBox","mainBox","perfilBox"].forEach(function(id){ $(id).classList.toggle("hide", id !== qual) });
+  $("btnAvatar").classList.toggle("hide", qual !== "mainBox" && qual !== "perfilBox");
+}
+function mostrarLogin(msg){ verTela("loginBox"); $("loginMsg").textContent = msg || "" }
+function mostrarRec(){ verTela("recBox") }
+
+async function carregarMapaAdmins(){
+  var a = await sb.from("admins").select("user_id,email,name,role,status,expires_at,photo").order("created_at");
+  adminsMap = {};
+  (a.data || []).forEach(function(x){ adminsMap[x.user_id] = x });
+}
+
+// Confere a sessão e se a conta é de administrador (e usa o código, se for conta nova)
+async function entrar(){
+  var r = await sb.auth.getSession();
+  var s = r.data && r.data.session;
+  if (!s) { mostrarLogin(); return }
+  if (recovering) { mostrarRec(); return }
+  var code = ($("aCode").value.trim() || (function(){ try { return localStorage.getItem("nrs_pc") || "" } catch (e) { return "" } })()).trim();
+  var c = await sb.rpc("claim_admin", { p_code: code || null });
+  if (c.error) { mostrarLogin("Erro: " + c.error.message); return }
+  try { localStorage.removeItem("nrs_pc") } catch (e) {}
+  $("aCode").value = "";
+  if (c.data !== "ok") {
+    await sb.auth.signOut();
+    mostrarLogin(c.data === "cancelado" ? "Sua conta de administrador está cancelada. Fale com a administradora principal."
+      : c.data === "expirado" ? "O prazo do seu acesso de administrador acabou. Fale com a administradora principal."
+      : "Esta conta ainda não é de administrador. Para criar, use o código que a administradora principal te deu.");
+    return;
+  }
+  meId = s.user.id;
+  var mine = await sb.from("admins").select("role,name,photo").eq("user_id", meId).maybeSingle();
+  me.role = mine.data ? mine.data.role : "admin";
+  me.name = (mine.data && mine.data.name) || s.user.email;
+  me.photo = (mine.data && mine.data.photo) || "";
+  setAvatar($("btnAvatar"), me.photo, me.name);
+  $("meMail").textContent = "Conectada: " + s.user.email + (me.role === "dono" ? " (principal)" : "");
+  verTela("mainBox");
+  await carregarMapaAdmins();
+  carregar();
+}
+
+$("btnLogin").onclick = async function(){
+  var e = $("aEmail").value.trim(), p = $("aPw").value;
+  if (!e || !p) { $("loginMsg").textContent = "Digite e-mail e senha."; return }
+  $("loginMsg").textContent = "Entrando…";
+  var r = await sb.auth.signInWithPassword({ email: e, password: p });
+  if (r.error) { $("loginMsg").textContent = "Erro: " + r.error.message; return }
+  $("aPw").value = "";
+  entrar();
+};
+
+$("btnSign").onclick = async function(){
+  if ($("codeBox").classList.contains("hide")) {
+    $("codeBox").classList.remove("hide");
+    $("loginMsg").textContent = "Para criar uma conta de administrador, digite e-mail, senha e o código que a administradora principal te deu. Depois toque de novo em Criar minha conta de administrador.";
+    return;
+  }
+  var e = $("aEmail").value.trim(), p = $("aPw").value;
+  if (!e) { $("loginMsg").textContent = "Digite o e-mail."; return }
+  if (p.length < 6) { $("loginMsg").textContent = "A senha precisa ter pelo menos 6 caracteres."; return }
+  $("loginMsg").textContent = "Criando…";
+  var cd = $("aCode").value.trim(); try { if (cd) localStorage.setItem("nrs_pc", cd.toUpperCase()) } catch (e2) {}
+  var r = await sb.auth.signUp({ email: e, password: p });
+  if (r.error) { $("loginMsg").textContent = "Erro: " + r.error.message; return }
+  if (!r.data.session) {
+    $("loginMsg").textContent = "Conta criada. Confirme pelo e-mail que você recebeu, volte aqui e toque em Entrar.";
+    return;
+  }
+  $("aPw").value = "";
+  entrar();
+};
+
+$("btnOut").onclick = async function(){ await sb.auth.signOut(); meId = null; mostrarLogin("Você saiu.") };
+
+/* ---------- esqueci a senha ---------- */
+$("btnForgot").onclick = async function(){
+  var e = $("aEmail").value.trim();
+  if (!e) { $("loginMsg").textContent = "Digite seu e-mail acima e toque em Esqueci minha senha."; return }
+  $("loginMsg").textContent = "Enviando…";
+  var r = await sb.auth.resetPasswordForEmail(e, { redirectTo: location.origin + location.pathname });
+  if (r.error) { $("loginMsg").textContent = "Erro: " + r.error.message; return }
+  $("loginMsg").textContent = "Pronto! Enviei um link para " + e + ". Abra o e-mail, toque no link e crie a nova senha.";
+};
+$("btnSavePw").onclick = async function(){
+  var p1 = $("newPw").value, p2 = $("newPw2").value;
+  if (p1.length < 6) { $("recMsg").textContent = "A senha precisa ter pelo menos 6 caracteres."; return }
+  if (p1 !== p2) { $("recMsg").textContent = "As senhas não são iguais."; return }
+  $("recMsg").textContent = "Salvando…";
+  var r = await sb.auth.updateUser({ password: p1 });
+  if (r.error) { $("recMsg").textContent = "Erro: " + r.error.message; return }
+  recovering = false;
+  try { history.replaceState(null, "", location.pathname) } catch (e) {}
+  $("newPw").value = ""; $("newPw2").value = "";
+  entrar();
+};
+sb.auth.onAuthStateChange(function(ev){
+  if (ev === "PASSWORD_RECOVERY") { recovering = true; setTimeout(mostrarRec, 0) }
+});
+
+/* ---------- criar chave de cliente ---------- */
+$("btnNovo").onclick = function(){ $("novoBox").classList.toggle("hide") };
+$("btnCriar").onclick = async function(){
+  var nome = $("novoNome").value.trim();
+  if (!nome) { alert("Digite o nome do cliente"); return }
+  var contato = $("novoContato").value.trim();
+  var chave = gerarChave("NRS");
+  var r = await sb.from("access_keys").insert({ client_name: nome, contact: contato || null, access_key: chave });
+  if (r.error) { alert("Erro ao criar: " + r.error.message); return }
+  $("novoNome").value = ""; $("novoContato").value = ""; $("novoBox").classList.add("hide");
+  var okc = await copiarTexto(chave);
+  alert("Chave criada: " + chave + (okc ? "\n\n(Já copiada — pode mandar para o cliente)" : ""));
+  carregar();
+};
+
+/* ---------- WhatsApp ---------- */
+function enviarWhats(c){
+  var digs = String(c.contact || "").replace(/\D/g, "");
+  var fone = "";
+  if (digs.length >= 12) fone = digs;
+  else if (digs.length === 10 || digs.length === 11) fone = "55" + digs;
+  var msg = "Olá, " + c.client_name + "! Segue a sua chave de acesso ao NR Localizador:\n\n" + c.access_key +
+    (c.expires_at ? "\n\nVálida até " + fmtDataHora(new Date(c.expires_at)) + "." : "") +
+    "\n\nÉ só digitar essa chave na primeira vez que abrir o site.";
+  var url = "https://wa.me/" + fone + "?text=" + encodeURIComponent(msg);
+  window.open(url, "_blank");
+}
+
+/* ---------- prazo / editar ---------- */
+function abrirPrazo(c, box, ativando){
+  box.innerHTML = "";
+  var w = document.createElement("div");
+  w.style.cssText = "margin-top:10px;padding:10px;border:1px solid #1b5a38;border-radius:10px;background:#050806";
+  var nm = "m" + c.id;
+  w.innerHTML =
+    '<div class="sub" style="margin-bottom:6px">' + (ativando ? "Como ativar?" : "Definir prazo") + '</div>' +
+    '<label style="display:block;margin:8px 0"><input type="radio" name="' + nm + '" value="normal" checked>Normal (sem prazo)</label>' +
+    '<label style="display:block;margin:8px 0"><input type="radio" name="' + nm + '" value="rel">Expira em ' +
+      '<input type="number" min="1" value="1" class="pn" style="width:70px;display:inline-block;margin:0 4px"> ' +
+      '<select class="pu" style="width:auto;display:inline-block;margin:0"><option value="h">hora(s)</option><option value="d">dia(s)</option></select></label>' +
+    '<label style="display:block;margin:8px 0"><input type="radio" name="' + nm + '" value="date">Expira na data' +
+      '<input type="datetime-local" class="pd"></label>';
+  var ok = document.createElement("button"); ok.className = "btn ok"; ok.textContent = ativando ? "Ativar" : "Salvar prazo";
+  ok.onclick = async function(){
+    var mode = w.querySelector('input[type=radio]:checked').value, exp = null;
+    if (mode === "rel") {
+      var n = parseFloat(w.querySelector(".pn").value);
+      if (!(n > 0)) { alert("Digite quantas horas ou dias."); return }
+      exp = new Date(Date.now() + n * (w.querySelector(".pu").value === "h" ? 3600000 : 86400000)).toISOString();
+    } else if (mode === "date") {
+      var v = w.querySelector(".pd").value;
+      if (!v) { alert("Escolha a data e a hora."); return }
+      var d = new Date(v);
+      if (isNaN(d.getTime()) || d.getTime() <= Date.now()) { alert("Escolha uma data que ainda não passou."); return }
+      exp = d.toISOString();
+    }
+    var u = await sb.from("access_keys").update({ status: "active", expires_at: exp }).eq("id", c.id);
+    if (u.error) { alert("Erro: " + u.error.message); return }
+    carregar();
+  };
+  var ca = document.createElement("button"); ca.className = "btn ghost"; ca.textContent = "Cancelar";
+  ca.onclick = function(){ box.innerHTML = "" };
+  w.appendChild(ok); w.appendChild(ca); box.appendChild(w);
+}
+
+function abrirEditar(c, box){
+  box.innerHTML = "";
+  var w = document.createElement("div");
+  w.style.cssText = "margin-top:10px;padding:10px;border:1px solid #1b5a38;border-radius:10px;background:#050806";
+  w.innerHTML =
+    '<div class="sub" style="margin-bottom:6px">Editar cliente</div>' +
+    '<div class="sub">Nome do cliente</div><input class="en" value="' + escapeHtml(c.client_name).replace(/"/g, "&quot;") + '">' +
+    '<div class="sub" style="margin-top:8px">WhatsApp (com DDD) ou e-mail</div><input class="ec" value="' + escapeHtml(c.contact || "").replace(/"/g, "&quot;") + '">';
+  var sv = document.createElement("button"); sv.className = "btn ok"; sv.textContent = "Salvar";
+  sv.onclick = async function(){
+    var nome = w.querySelector(".en").value.trim();
+    if (!nome) { alert("Digite o nome do cliente"); return }
+    var u = await sb.from("access_keys").update({ client_name: nome, contact: w.querySelector(".ec").value.trim() || null }).eq("id", c.id);
+    if (u.error) { alert("Erro: " + u.error.message); return }
+    carregar();
+  };
+  var nk = document.createElement("button"); nk.className = "btn ghost"; nk.textContent = "🔄 Criar chave nova (a antiga para de funcionar)";
+  nk.onclick = async function(){
+    if (!confirm("Criar uma chave nova para " + c.client_name + "? A chave atual vai parar de funcionar.")) return;
+    var nova = gerarChave("NRS");
+    var u = await sb.from("access_keys").update({ access_key: nova }).eq("id", c.id);
+    if (u.error) { alert("Erro: " + u.error.message); return }
+    var okc = await copiarTexto(nova);
+    alert("Chave nova: " + nova + (okc ? "\n\n(Já copiada)" : ""));
+    carregar();
+  };
+  var rm = document.createElement("button"); rm.className = "btn ghost"; rm.style.color = "#ff5d5d"; rm.textContent = "🚫 Remover cliente";
+  rm.onclick = async function(){
+    if (!confirm("Remover " + c.client_name + "? O cliente e a chave dele serão apagados.")) return;
+    var d = await sb.from("access_keys").delete().eq("id", c.id);
+    if (d.error) { alert("Erro: " + d.error.message); return }
+    carregar();
+  };
+  var ca = document.createElement("button"); ca.className = "btn ghost"; ca.textContent = "Cancelar";
+  ca.onclick = function(){ box.innerHTML = "" };
+  [sv, nk, rm, ca].forEach(function(b){ w.appendChild(b) });
+  box.appendChild(w);
+}
+
+/* ---------- lista de clientes ---------- */
+async function carregar(){
+  var r = await sb.from("access_keys").select("*").order("created_at", { ascending: false });
+  var L = $("lista"); L.innerHTML = "";
+  if (r.error) { L.textContent = "Erro ao carregar: " + r.error.message; return }
+  ultimasChaves = r.data || [];
+  ultimasChaves.forEach(function(c){
+    var div = document.createElement("div"); div.className = "card";
+    var ow = adminsMap[c.owner_id]; var admCanc = !!(ow && !adminAtivo(ow));
+    var ativo = c.status === "active";
+    var exp = c.expires_at ? new Date(c.expires_at) : null;
+    var expirada = !!(exp && exp.getTime() <= Date.now());
+    var ok = ativo && !expirada && !admCanc;
+    var estado = admCanc ? "Admin cancelado" : (!ativo ? "Suspenso" : (expirada ? "Expirada" : "Ativo"));
+    var val = exp ? (expirada ? "⏳ Expirou em " + fmtDataHora(exp) : "⏳ Expira em " + fmtRestante(exp.getTime() - Date.now()) + " (" + fmtDataHora(exp) + ")") : "⏳ Sem prazo";
+
+    div.innerHTML =
+      '<div class="row"><div style="font-weight:600">' + escapeHtml(c.client_name) + '</div>' +
+      '<div class="pill ' + (ok ? "active" : "suspended") + '">' + estado + '</div></div>' +
+      (c.contact ? '<div class="sub">' + escapeHtml(c.contact) + '</div>' : '') +
+      (ow && c.owner_id !== meId ? '<div class="sub">Administrador: ' + escapeHtml(ow.name || ow.email) + '</div>' : '');
+
+    var kr = document.createElement("div"); kr.className = "row"; kr.style.marginTop = "6px";
+    var kt = document.createElement("div"); kt.className = "key"; kt.style.marginTop = "0"; kt.textContent = c.access_key;
+    var cp = document.createElement("button"); cp.className = "cp"; cp.title = "Copiar chave"; cp.textContent = "📋";
+    cp.onclick = async function(){
+      var okc = await copiarTexto(c.access_key);
+      cp.textContent = okc ? "✔" : "✖"; cp.classList.toggle("ok", okc);
+      setTimeout(function(){ cp.textContent = "📋"; cp.classList.remove("ok") }, 1500);
+    };
+    kr.appendChild(kt); kr.appendChild(cp); div.appendChild(kr);
+
+    var vl = document.createElement("div"); vl.className = "sub"; vl.style.marginTop = "6px"; vl.textContent = val; div.appendChild(vl);
+
+    var box = document.createElement("div");
+    function mk(txt, cls, fn){ var b = document.createElement("button"); b.className = "btn " + cls; b.style.margin = "0"; b.textContent = txt; b.onclick = fn; return b }
+    var g1 = document.createElement("div"); g1.className = "grid2";
+    if (ok) {
+      g1.appendChild(mk("Suspender", "ghost", async function(){
+        var u = await sb.from("access_keys").update({ status: "suspended" }).eq("id", c.id);
+        if (u.error) { alert("Erro: " + u.error.message); return }
+        carregar();
+      }));
+      var bp = mk("⏳ Definir prazo", "ghost", function(){ abrirPrazo(c, box, false) }); bp.style.color = "#3dff7f"; g1.appendChild(bp);
+      div.appendChild(g1);
+    } else if (!admCanc) {
+      div.appendChild(mk("Ativar", "ok", function(){ abrirPrazo(c, box, true) })).style.marginTop = "10px";
+    }
+    var bw = mk("📲 Enviar chave pelo WhatsApp", "ghost", function(){ enviarWhats(c) }); bw.style.color = "#3dff7f"; bw.style.marginTop = "8px"; div.appendChild(bw);
+    var g2 = document.createElement("div"); g2.className = "grid2"; g2.style.marginTop = "8px";
+    var be = mk("✏️ Editar chave", "ghost", function(){ abrirEditar(c, box) }); be.style.color = "#ffb300";
+    var bx = mk("🗑️ Excluir chave", "ghost", async function(){
+      if (!confirm("Excluir a chave de " + c.client_name + "? Isso não dá para desfazer.")) return;
+      var d = await sb.from("access_keys").delete().eq("id", c.id);
+      if (d.error) { alert("Erro: " + d.error.message); return }
+      carregar();
+    }); bx.style.color = "#ff5d5d";
+    g2.appendChild(be); g2.appendChild(bx); div.appendChild(g2);
+    div.appendChild(box);
+    L.appendChild(div);
+  });
+  if (!ultimasChaves.length) L.innerHTML = '<div class="sub" style="margin-top:12px">Nenhuma chave ainda. Toque em "+ Gerar nova chave".</div>';
+}
+
+/* ---------- perfil ---------- */
+$("btnAvatar").onclick = async function(){
+  verTela("perfilBox");
+  novaFoto = null;
+  setAvatar($("perfAvatar"), me.photo, me.name);
+  $("perfNome").value = me.name || "";
+  $("perfMsg0").textContent = "";
+  $("admArea").classList.toggle("hide", me.role !== "dono");
+  if (me.role === "dono") carregarPerfil();
+};
+$("btnVoltar").onclick = function(){ verTela("mainBox"); carregar() };
+
+// reduz a foto para 160x160 (fica leve para guardar)
+$("perfFoto").onchange = function(){
+  var f = this.files && this.files[0]; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    var im = new Image();
+    im.onload = function(){
+      var cv = document.createElement("canvas"); cv.width = 160; cv.height = 160;
+      var cx = cv.getContext("2d"), lado = Math.min(im.width, im.height);
+      cx.drawImage(im, (im.width - lado) / 2, (im.height - lado) / 2, lado, lado, 0, 0, 160, 160);
+      novaFoto = cv.toDataURL("image/jpeg", 0.8);
+      setAvatar($("perfAvatar"), novaFoto, me.name);
+    };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+};
+$("btnSalvarPerfil").onclick = async function(){
+  var nome = $("perfNome").value.trim();
+  var r = await sb.rpc("salvar_perfil", { p_nome: nome || null, p_foto: novaFoto || null });
+  if (r.error) { $("perfMsg0").textContent = "Erro: " + r.error.message; return }
+  if (nome) me.name = nome;
+  if (novaFoto) me.photo = novaFoto;
+  novaFoto = null;
+  setAvatar($("btnAvatar"), me.photo, me.name);
+  $("perfMsg0").textContent = "Perfil salvo.";
+};
+
+/* ---------- chaves de administrador (só a principal) ---------- */
+$("codVal").onchange = function(){ $("codData").classList.toggle("hide", this.value !== "date") };
+$("btnGerarCod").onclick = async function(){
+  var nome = $("codNome").value.trim(), cod = gerarChave("ADM"), v = $("codVal").value, dias = null, ate = null;
+  if (v === "7" || v === "30" || v === "90") dias = parseInt(v, 10);
+  if (v === "date") {
+    var dv = $("codData").value;
+    if (!dv) { $("perfMsg").textContent = "Escolha a data e a hora."; return }
+    var d = new Date(dv);
+    if (isNaN(d.getTime()) || d.getTime() <= Date.now()) { $("perfMsg").textContent = "Escolha uma data que ainda não passou."; return }
+    ate = d.toISOString();
+  }
+  var r = await sb.from("admin_codes").insert({ code: cod, label: nome || null, valid_days: dias, valid_until: ate });
+  if (r.error) { $("perfMsg").textContent = "Erro: " + r.error.message; return }
+  $("codNome").value = "";
+  var okc = await copiarTexto(cod);
+  $("perfMsg").textContent = "Chave " + cod + (okc ? " criada e copiada." : " criada.") + " Mande para a pessoa.";
+  carregarPerfil();
+};
+function textoValidade(c){
+  if (c.valid_until) return "Acesso até " + fmtDataHora(new Date(c.valid_until));
+  if (c.valid_days) return c.valid_days + " dias depois de entrar";
+  return "Sem prazo";
+}
+async function carregarPerfil(){
+  await carregarMapaAdmins();
+  var cs = await sb.from("admin_codes").select("*").order("created_at", { ascending: false });
+  var LC = $("listaCodigos"); LC.innerHTML = "";
+  (cs.data || []).filter(function(c){ return !c.used_by }).forEach(function(c){
+    var card = document.createElement("div"); card.className = "card";
+    card.innerHTML = '<div class="row"><div style="font-weight:600">' + escapeHtml(c.label || "Administrador") + '</div><div class="pill suspended">Não usada</div></div>' +
+      '<div class="key">' + escapeHtml(c.code) + '</div><div class="sub" style="margin-top:4px">' + escapeHtml(textoValidade(c)) + '</div>';
+    var g = document.createElement("div"); g.className = "grid2"; g.style.marginTop = "10px";
+    var b1 = document.createElement("button"); b1.className = "btn ghost"; b1.style.margin = "0"; b1.textContent = "📋 Copiar chave";
+    b1.onclick = async function(){ var k = await copiarTexto(c.code); b1.textContent = k ? "✔ Copiada!" : "✖"; setTimeout(function(){ b1.textContent = "📋 Copiar chave" }, 1500) };
+    var b2 = document.createElement("button"); b2.className = "btn ghost"; b2.style.margin = "0"; b2.style.color = "#ff5d5d"; b2.textContent = "Cancelar";
+    b2.onclick = async function(){
+      if (!confirm("Cancelar esta chave de administrador?")) return;
+      await sb.from("admin_codes").delete().eq("code", c.code); carregarPerfil();
+    };
+    g.appendChild(b1); g.appendChild(b2); card.appendChild(g); LC.appendChild(card);
+  });
+
+  var LA = $("listaAdm"); LA.innerHTML = "";
+  var outros = Object.keys(adminsMap).map(function(k){ return adminsMap[k] }).filter(function(a){ return a.role !== "dono" });
+  if (!outros.length) LA.innerHTML = '<div class="sub">Nenhum administrador ainda.</div>';
+  outros.forEach(function(a){
+    var n = ultimasChaves.filter(function(k){ return k.owner_id === a.user_id }).length;
+    var ativo = adminAtivo(a);
+    var estado = a.status === "cancelado" ? "Cancelado" : (ativo ? "Ativo" : "Expirado");
+    var card = document.createElement("div"); card.className = "card";
+    var av = document.createElement("div"); av.className = "avatar"; av.style.cursor = "default"; setAvatar(av, a.photo, a.name || a.email);
+    var topo = document.createElement("div"); topo.className = "row"; topo.style.justifyContent = "flex-start"; topo.style.gap = "10px";
+    var tx = document.createElement("div"); tx.style.flex = "1";
+    tx.innerHTML = '<div style="font-weight:600">' + escapeHtml(a.name || a.email) + '</div>' +
+      '<div class="sub">' + escapeHtml(a.email) + ' · ' + n + ' cliente(s)</div>' +
+      '<div class="sub">' + (a.expires_at ? "Acesso até " + fmtDataHora(new Date(a.expires_at)) : "Sem prazo") + '</div>';
+    var pill = document.createElement("div"); pill.className = "pill " + (ativo ? "active" : "suspended"); pill.textContent = estado;
+    topo.appendChild(av); topo.appendChild(tx); topo.appendChild(pill); card.appendChild(topo);
+    var b = document.createElement("button"); b.className = "btn " + (ativo ? "ghost" : "ok");
+    b.textContent = ativo ? "Cancelar acesso" : "Reativar acesso";
+    b.onclick = async function(){
+      var nome = a.name || a.email;
+      if (ativo && !confirm("Cancelar o acesso de " + nome + "? Os clientes dele também serão cancelados.")) return;
+      var upd = ativo ? { status: "cancelado" } : { status: "ativo", expires_at: null };
+      var u = await sb.from("admins").update(upd).eq("user_id", a.user_id);
+      if (u.error) { alert("Erro: " + u.error.message); return }
+      await carregarMapaAdmins(); carregar(); carregarPerfil();
+    };
+    card.appendChild(b); LA.appendChild(card);
+  });
+}
+
+entrar();
+
+</script>
+</body>
+</html>
